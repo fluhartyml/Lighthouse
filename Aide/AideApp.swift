@@ -27,7 +27,7 @@ struct AideApp: App {
             VaultMetadata.self,
         ])
         // Sync across the user's devices via CloudKit, using the container
-        // declared in the entitlement (iCloud.com.nightgard.Memory-Aid-LockBox).
+        // declared in the entitlement (iCloud.com.lighthouse.aide).
         // All @Model properties are defaulted/optional, as CloudKit requires.
         let cloudConfiguration = ModelConfiguration(
             schema: schema,
@@ -38,7 +38,7 @@ struct AideApp: App {
         do {
             sharedModelContainer = try ModelContainer(for: schema, configurations: [cloudConfiguration])
             cloudKitAvailable = true
-            print("☁️ [LockBox] CloudKit ModelContainer initialized — sync is ON (container iCloud.com.nightgard.Memory-Aid-LockBox).")
+            print("☁️ [LockBox] CloudKit ModelContainer initialized — sync is ON (container iCloud.com.lighthouse.aide).")
         } catch {
             // Fail-safe: if CloudKit mirroring can't start (no iCloud account,
             // container not yet provisioned, offline first launch), fall back to

@@ -80,7 +80,7 @@ struct SelfieCaptureView: View {
 final class SelfieCamera {
     let session = AVCaptureSession()
     private let output = AVCapturePhotoOutput()
-    private let queue = DispatchQueue(label: "com.nightgard.lockbox.selfie")
+    private let queue = DispatchQueue(label: "com.lighthouse.aide.selfie")
     private var configured = false
     private var delegate: PhotoCaptureDelegate?
 
