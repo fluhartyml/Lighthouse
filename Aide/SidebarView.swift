@@ -1,0 +1,210 @@
+//
+//  SidebarView.swift
+//  Memory Aid LockBox
+//
+//  Created by Michael Fluharty on 4/16/26.
+//
+
+import SwiftUI
+import SwiftData
+
+struct SidebarView: View {
+    let folders: [Folder]
+    @Binding var selectedFolder: Folder?
+    @Binding var showAddFolder: Bool
+    @Binding var showAbout: Bool
+    @Binding var showSettings: Bool
+    @Binding var columnVisibility: NavigationSplitViewVisibility
+    @Binding var showResetVaultConfirm: Bool
+    @Environment(\.modelContext) private var modelContext
+    @Environment(VaultLock.self) private var vaultLock
+    @State private var editingFolder: Folder?
+    @State private var folderPendingDelete: Folder?
+
+    var body: some View {
+        #if os(iOS)
+        // Two-row header: the app name gets its own full-width line up top so it
+        // stays readable and never crowds into the toolbar, with the controls
+        // (menu · add folder · hide/show pane) on a separate row beneath it. The
+        // system navigation bar is hidden because this header replaces it.
+        VStack(spacing: 0) {
+            titleRow
+            controlsRow
+            Divider()
+            folderList
+        }
+        .toolbar(.hidden, for: .navigationBar)
+        #else
+        // macOS window is wide — the standard toolbar doesn't crowd or truncate.
+        folderList
+            .navigationTitle("Memory Aid LockBox")
+            .toolbar {
+                ToolbarItem(placement: .navigation) { overflowMenu }
+                ToolbarItem(placement: .primaryAction) { addFolderButton }
+            }
+        #endif
+    }
+
+    /// How many ENTRIES a folder holds — not attachments. Photos now live in the
+    /// master library, so a record folder counts its records, a Photo Journal counts
+    /// the photos it references, and the master Photos folder counts the photos it
+    /// owns (Michael, 2026-07-11). Pulled out so the type-checker doesn't time out.
+    private func folderCount(_ folder: Folder) -> Int {
+        switch folder.template {
+        case .photos:       return folder.mediaAssets?.count ?? 0   // the master library itself
+        case .photoJournal: return folder.journalAssetIDs.count     // referenced entries
+        default:            return folder.items?.count ?? 0         // records (attachments are in the master)
+        }
+    }
+
+    private var folderList: some View {
+        List(selection: $selectedFolder) {
+            ForEach(folders) { folder in
+                Label {
+                    HStack {
+                        Text(folder.name)
+                            .font(.system(size: 18))
+                        Spacer()
+                        // Lockbox: every folder reflects the single vault state.
+                        Image(systemName: vaultLock.isUnlocked ? "lock.open.fill" : "lock.fill")
+                            .font(.system(size: 14))
+                            .foregroundStyle(vaultLock.isUnlocked ? Color.secondary : Color.blue)
+                            .accessibilityLabel(vaultLock.isUnlocked ? "Unlocked" : "Locked")
+                        Text("\(folderCount(folder))")
+                            .font(.system(size: 16))
+                            .foregroundStyle(.secondary)
+                    }
+                } icon: {
+                    Image(systemName: folder.iconName)
+                        .foregroundStyle(.blue)
+                }
+                .tag(folder)
+                .draggable(folder.name)
+                // Long-press (iOS) / right-click (macOS) to edit or delete a
+                // folder. Swipe-to-delete was removed: it was too easy to trigger
+                // by accident, and deleting a folder takes everything in it.
+                .contextMenu {
+                    // The master photo library is the single source of truth for
+                    // every photo used anywhere in the app, so it can't be renamed
+                    // or deleted (Michael, 2026-07-11). It's also excluded from the
+                    // New Folder picker, so there's only ever one.
+                    if folder.template == .photos {
+                        Label("Master photo library — always here", systemImage: "lock.fill")
+                    } else {
+                        Button {
+                            editingFolder = folder
+                        } label: {
+                            Label("Edit Folder", systemImage: "pencil")
+                        }
+                        Button(role: .destructive) {
+                            folderPendingDelete = folder
+                        } label: {
+                            Label("Delete Folder", systemImage: "trash")
+                        }
+                    }
+                }
+            }
+        }
+        .sheet(item: $editingFolder) { folder in
+            AddFolderView(folderToEdit: folder)
+        }
+        .confirmationDialog(
+            "Delete “\(folderPendingDelete?.name ?? "")”?",
+            isPresented: Binding(
+                get: { folderPendingDelete != nil },
+                set: { if !$0 { folderPendingDelete = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Delete Folder", role: .destructive) {
+                if let folder = folderPendingDelete { deleteFolder(folder) }
+                folderPendingDelete = nil
+            }
+            Button("Cancel", role: .cancel) { folderPendingDelete = nil }
+        } message: {
+            Text("This removes the folder and everything in it. This can't be undone.")
+        }
+    }
+
+    #if os(iOS)
+    private var titleRow: some View {
+        HStack {
+            Text("Memory Aid LockBox")
+                .font(.title2.weight(.bold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Spacer()
+        }
+        .padding(.horizontal)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
+    }
+
+    private var controlsRow: some View {
+        HStack(spacing: 20) {
+            overflowMenu
+            addFolderButton
+            Spacer()
+            Button {
+                withAnimation {
+                    columnVisibility = (columnVisibility == .detailOnly) ? .all : .detailOnly
+                }
+            } label: {
+                Image(systemName: "sidebar.left")
+            }
+            .accessibilityLabel("Hide or show sidebar")
+        }
+        .font(.title3)
+        .padding(.horizontal)
+        .padding(.bottom, 8)
+    }
+    #endif
+
+    private var addFolderButton: some View {
+        Button {
+            showAddFolder = true
+        } label: {
+            Label("Add Folder", systemImage: "folder.badge.plus")
+        }
+    }
+
+    // About + Settings (+ dev reset) in a single menu so the controls row stays
+    // compact. Settings is Face-ID gated because it governs vault security.
+    private var overflowMenu: some View {
+        Menu {
+            Button {
+                showAbout = true
+            } label: {
+                Label("About", systemImage: "info.circle")
+            }
+            Button {
+                Task {
+                    if await BiometricAuthenticator.authenticate(reason: "Open Settings") {
+                        showSettings = true
+                    }
+                }
+            } label: {
+                Label("Settings", systemImage: "gearshape")
+            }
+#if DEBUG
+            Divider()
+            Button(role: .destructive) {
+                // Defer so the Menu fully dismisses before the alert is triggered —
+                // flipping the flag inside the menu's dismissal gets swallowed on iPad.
+                DispatchQueue.main.async { showResetVaultConfirm = true }
+            } label: {
+                Label("Reset Vault", systemImage: "trash")
+            }
+#endif
+        } label: {
+            Image(systemName: "ellipsis.circle")
+        }
+    }
+
+    private func deleteFolder(_ folder: Folder) {
+        // Clear the selection first if we're deleting the open folder, so the
+        // detail pane doesn't hold a reference to a deleted record.
+        if selectedFolder == folder { selectedFolder = nil }
+        modelContext.delete(folder)
+    }
+}

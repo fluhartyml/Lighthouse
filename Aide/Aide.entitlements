@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>aps-environment</key>
+	<string>development</string>
+	<key>com.apple.developer.aps-environment</key>
+	<string>development</string>
+	<key>com.apple.developer.icloud-container-identifiers</key>
+	<array>
+		<string>iCloud.com.lighthouse.aide</string>
+	</array>
+	<key>com.apple.developer.icloud-services</key>
+	<array>
+		<string>CloudKit</string>
+	</array>
+	<!-- macOS App Sandbox: read/write access to the Photos library, required to
+	     move media into the vault (and delete/export originals) on the Mac build.
+	     iOS ignores this sandbox key and uses the NSPhotoLibrary usage prompts. -->
+	<key>com.apple.security.personal-information.photos-library</key>
+	<true/>
+	<!-- macOS App Sandbox: Calendar + Reminders access (EventKit), required to
+	     add appointments, significant dates, and receipt shopping lists on the Mac
+	     build. iOS ignores this and uses the NSCalendars/NSReminders prompts. -->
+	<key>com.apple.security.personal-information.calendars</key>
+	<true/>
+	<!-- macOS App Sandbox: location access for the manual "Tag location" button
+	     on Notes/Journal/Receipts. iOS ignores this and uses the
+	     NSLocationWhenInUseUsageDescription prompt. -->
+	<key>com.apple.security.personal-information.location</key>
+	<true/>
+</dict>
+</plist>
