@@ -28,9 +28,48 @@ struct Interaction: Codable, Identifiable, Hashable {
     static let types = ["call", "text", "email", "met", "other"]
 }
 
+/// What KIND of dated item this is (Michael, 2026-08-19). One list holds them all;
+/// the kind is what decides where it belongs and, later, which Apple app it syncs
+/// to. Raw values are stored, so adding a case never breaks existing entries.
+///   • appointment — a booked, one-off event that occupies time  → Calendar
+///   • due         — a recurring obligation, e.g. a yearly vaccine → Reminders
+///   • birthday / anniversary — the original "significant date" uses → Calendar
+enum DateKind: String, CaseIterable, Identifiable {
+    case appointment, due, birthday, anniversary, other
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .appointment: return "Appointment"
+        case .due:         return "Due"
+        case .birthday:    return "Birthday"
+        case .anniversary: return "Anniversary"
+        case .other:       return "Other"
+        }
+    }
+
+    var iconName: String {
+        switch self {
+        case .appointment: return "calendar.badge.clock"
+        case .due:         return "checklist"
+        case .birthday:    return "birthday.cake.fill"
+        case .anniversary: return "heart.fill"
+        case .other:       return "calendar"
+        }
+    }
+
+    /// Whether this kind belongs in Apple Reminders (a task to do) rather than
+    /// Apple Calendar (a block of time). Used by the sync work, not by the UI yet.
+    var isTask: Bool { self == .due }
+}
+
 /// A significant date for a contact (roadmap 010b).
 struct SignificantDate: Codable, Identifiable, Hashable {
     var id = UUID()
+    /// The kind of dated item (2026-08-19). Stored as a raw string and defaulted,
+    /// so every pre-existing entry keeps loading and simply reads as "other".
+    var kindRaw: String = DateKind.other.rawValue
     var label: String = ""      // Birthday · Anniversary · Met on · custom
     var date = Date()           // carries time as well as day (Michael, 2026-07-11)
     var recurring: Bool = true  // birthdays/anniversaries repeat yearly
@@ -40,15 +79,22 @@ struct SignificantDate: Codable, Identifiable, Hashable {
     // (added 2026-07-11 — Michael wanted per-date lead time).
     var reminderLeadMinutes: Int? = nil
 
+    /// Typed view of `kindRaw`; unknown/missing values read as `.other`.
+    var kind: DateKind {
+        get { DateKind(rawValue: kindRaw) ?? .other }
+        set { kindRaw = newValue.rawValue }
+    }
+
     init() {}
 
     // Custom decode so dates saved before `note`/`reminderLeadMinutes` existed still
     // load: synthesized Codable throws `keyNotFound` on a missing key even when the
     // property has a default, which would drop every pre-existing entry.
-    enum CodingKeys: String, CodingKey { case id, label, date, recurring, note, reminderLeadMinutes }
+    enum CodingKeys: String, CodingKey { case id, kindRaw, label, date, recurring, note, reminderLeadMinutes }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id        = try c.decodeIfPresent(UUID.self,   forKey: .id) ?? UUID()
+        kindRaw   = try c.decodeIfPresent(String.self, forKey: .kindRaw) ?? DateKind.other.rawValue
         label     = try c.decodeIfPresent(String.self, forKey: .label) ?? ""
         date      = try c.decodeIfPresent(Date.self,   forKey: .date) ?? Date()
         recurring = try c.decodeIfPresent(Bool.self,   forKey: .recurring) ?? true

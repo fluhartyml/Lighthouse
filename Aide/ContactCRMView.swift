@@ -3,7 +3,10 @@
 //  Lighthouse
 //
 //  The CRM block on a contact's detail (roadmap 010a/b/c): a follow-up nudge, an
-//  interaction log, and significant dates that push to Apple Calendar. Data lives
+//  interaction log, and a Dates & Reminders list that pushes to Apple Calendar.
+//  A dated entry carries a KIND (appointment / due / birthday / …) so a booked
+//  visit and a recurring obligation can sit on the same contact and be told
+//  apart — Michael's vet needs both at once (2026-08-19). Data lives
 //  on the contact's VaultItem (see CRMSupport). The app never nags on its own —
 //  follow-up is opt-in per contact and only surfaces an in-app "overdue" note.
 //
@@ -213,7 +216,7 @@ struct ContactCRMView: View {
     private var datesBlock: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Significant dates")
+                Text("Dates & Reminders")
                     .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -230,6 +233,12 @@ struct ContactCRMView: View {
                 ForEach(item.significantDates) { d in
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
+                            // The kind reads first — an appointment and a yearly
+                            // "due" are different animals and must be tellable
+                            // apart at a glance (Michael, 2026-08-19).
+                            Label(d.kind.displayName, systemImage: d.kind.iconName)
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(.secondary)
                             if !d.label.isEmpty {
                                 Text(d.label).font(.system(size: 17, weight: .semibold))
                             }
@@ -270,7 +279,7 @@ struct ContactCRMView: View {
         .sheet(item: $dateSheet) { mode in
             switch mode {
             case .add:
-                SignificantDateSheet(title: "Significant Date", action: "Add") { saveDate($0) }
+                SignificantDateSheet(title: "New Date", action: "Add") { saveDate($0) }
             case .edit(let d):
                 SignificantDateSheet(initial: d, title: "Edit Date", action: "Save") { saveDate($0) }
             }
@@ -426,7 +435,7 @@ private struct SignificantDateSheet: View {
     @State private var value: SignificantDate
 
     init(initial: SignificantDate = SignificantDate(),
-         title: String = "Significant Date",
+         title: String = "New Date",
          action: String = "Add",
          onSave: @escaping (SignificantDate) -> Void) {
         self.title = title
@@ -438,7 +447,12 @@ private struct SignificantDateSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Label (Birthday, Anniversary…)", text: $value.label)
+                Picker("Kind", selection: $value.kind) {
+                    ForEach(DateKind.allCases) { k in
+                        Label(k.displayName, systemImage: k.iconName).tag(k)
+                    }
+                }
+                TextField("Label (Rabies due, Check-up…)", text: $value.label)
                 DatePicker("Date & time", selection: $value.date,
                            displayedComponents: [.date, .hourAndMinute])
                 Toggle("Repeats yearly", isOn: $value.recurring)
