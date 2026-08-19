@@ -1,6 +1,6 @@
 //
 //  JournalExporter.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Exports a Journal folder in two portable formats (roadmap 009 + Michael 7/6):
 //   • Markdown — one .md per entry with YAML front-matter + an attachments/

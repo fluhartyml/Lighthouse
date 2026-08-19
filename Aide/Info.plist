@@ -3,21 +3,21 @@
 <plist version="1.0">
 <dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Memory Aid LockBox uses the camera to scan cards and documents.</string>
+	<string>Lighthouse uses the camera to scan cards and documents.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Memory Aid LockBox uses Face ID to protect your vault.</string>
+	<string>Lighthouse uses Face ID to protect your vault.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Memory Aid LockBox uses your location to add a map of where you are to a journal entry.</string>
+	<string>Lighthouse uses your location to add a map of where you are to a journal entry.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Memory Aid LockBox needs photo library access to attach images to vault items and to export your vault media back to Apple Photos.</string>
+	<string>Lighthouse needs photo library access to attach images to vault items and to export your vault media back to Apple Photos.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Memory Aid LockBox needs full Photos access to move photos and videos into your vault and remove the originals from Apple Photos.</string>
+	<string>Lighthouse needs full Photos access to move photos and videos into your vault and remove the originals from Apple Photos.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Memory Aid LockBox adds your appointments and significant dates to Apple Calendar.</string>
+	<string>Lighthouse adds your appointments and significant dates to Apple Calendar.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
-	<string>Memory Aid LockBox adds appointment prep, follow-ups, and receipt shopping lists to Apple Reminders.</string>
+	<string>Lighthouse adds appointment prep, follow-ups, and receipt shopping lists to Apple Reminders.</string>
 	<key>NSCalendarsUsageDescription</key>
-	<string>Memory Aid LockBox adds your appointments and significant dates to Apple Calendar.</string>
+	<string>Lighthouse adds your appointments and significant dates to Apple Calendar.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>

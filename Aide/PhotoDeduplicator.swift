@@ -1,6 +1,6 @@
 //
 //  PhotoDeduplicator.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Merges byte-identical photos/videos in the master library. For each set of
 //  identical copies it keeps ONE survivor, repoints every reference to it

@@ -1,6 +1,6 @@
 //
 //  ContactEditView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Created by Michael Fluharty on 7/3/26.
 //
@@ -684,7 +684,7 @@ struct ContactEditView: View {
         item.appendPhotos(attachedImages, in: modelContext)
     }
 
-    /// Also save the self-serve selfie into the actual LockBox Photos folder —
+    /// Also save the self-serve selfie into the actual Lighthouse Photos folder —
     /// the media library the user browses — so it lands in that media grid, not
     /// only as the contact's photo. A retake updates the same asset instead of
     /// duplicating.

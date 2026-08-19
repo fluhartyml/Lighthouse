@@ -1,6 +1,6 @@
 //
 //  ENEXExporter.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Evernote .enex export — the ONE format Apple Notes imports with inline images
 //  (Notes → File → Import to Notes…). Kept as a fully self-contained, parallel
@@ -30,7 +30,7 @@ enum ENEXExporter {
         var xml = """
         <?xml version="1.0" encoding="UTF-8"?>
         <!DOCTYPE en-export SYSTEM "http://xml.evernote.com/pub/evernote-export4.dtd">
-        <en-export application="Memory Aid LockBox" version="1.0">
+        <en-export application="Lighthouse" version="1.0">
 
         """
 

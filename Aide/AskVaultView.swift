@@ -1,6 +1,6 @@
 //
 //  AskVaultView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  "Ask your vault" — a plain-language question box that answers from the user's
 //  own entries, entirely on-device (see AskVaultService). Presented only while

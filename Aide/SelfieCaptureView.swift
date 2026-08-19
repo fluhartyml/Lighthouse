@@ -1,6 +1,6 @@
 //
 //  SelfieCaptureView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  A dedicated front-camera capture screen for the Self-Serve "Hand to Guest"
 //  flow (roadmap 029/030). It replaces UIImagePickerController(preferFrontCamera:),

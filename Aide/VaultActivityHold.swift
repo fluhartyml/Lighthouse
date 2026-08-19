@@ -1,6 +1,6 @@
 //
 //  VaultActivityHold.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  A view modifier that holds the vault's idle auto-lock open for as long as an
 //  editor is on screen. Applied to every create/edit sheet so the auto-lock —

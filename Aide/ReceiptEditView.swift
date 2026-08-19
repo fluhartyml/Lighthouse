@@ -1,6 +1,6 @@
 //
 //  ReceiptEditView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  The specialized create sheet for the Receipts template (roadmap 011). Fields:
 //  Store/merchant (title) · Address · Phone · Date/time · Line items (discrete

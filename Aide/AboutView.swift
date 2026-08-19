@@ -1,6 +1,6 @@
 //
 //  AboutView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Created by Michael Fluharty on 4/16/26.
 //
@@ -24,8 +24,12 @@ struct AboutView: View {
                             .shadow(radius: 4)
                     }
 
-                    Text("Memory Aid Lockbox")
-                        .font(.system(size: 24, weight: .bold))
+                    Text("Lighthouse")
+                        .font(.system(size: 28, weight: .bold))
+
+                    Text("The Memory Aide Lockbox")
+                        .font(.system(size: 18))
+                        .foregroundStyle(.secondary)
 
                     Text("Version \(appVersion)")
                         .font(.system(size: 18))

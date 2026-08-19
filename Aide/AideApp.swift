@@ -1,6 +1,6 @@
 //
 //  AideApp.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Created by Michael Fluharty on 6/26/26.
 //
@@ -38,13 +38,13 @@ struct AideApp: App {
         do {
             sharedModelContainer = try ModelContainer(for: schema, configurations: [cloudConfiguration])
             cloudKitAvailable = true
-            print("☁️ [LockBox] CloudKit ModelContainer initialized — sync is ON (container iCloud.com.lighthouse.aide).")
+            print("☁️ [Lighthouse] CloudKit ModelContainer initialized — sync is ON (container iCloud.com.lighthouse.aide).")
         } catch {
             // Fail-safe: if CloudKit mirroring can't start (no iCloud account,
             // container not yet provisioned, offline first launch), fall back to
             // a local-only store rather than crashing. Data is preserved on this
             // device; it simply won't sync until CloudKit becomes available.
-            print("⚠️ [LockBox] CloudKit container FAILED — running LOCAL-ONLY (no iCloud sync). Reason: \(error)")
+            print("⚠️ [Lighthouse] CloudKit container FAILED — running LOCAL-ONLY (no iCloud sync). Reason: \(error)")
             let localConfiguration = ModelConfiguration(
                 schema: schema,
                 isStoredInMemoryOnly: false,

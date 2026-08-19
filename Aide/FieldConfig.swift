@@ -1,6 +1,6 @@
 //
 //  FieldConfig.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Configure Fields (roadmap 005a/005b) — folder-level display config.
 //   • 005a REMOVE: hide a template's built-in fields for this folder (reversible,

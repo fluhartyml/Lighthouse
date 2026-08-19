@@ -1,6 +1,6 @@
 //
 //  VaultLock.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Shared lock state for folders marked `requiresAuth`. A successful Face ID
 //  unlocks every protected folder for the timeout window (one scan, not folder

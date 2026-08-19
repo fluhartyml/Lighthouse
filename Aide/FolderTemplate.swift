@@ -1,6 +1,6 @@
 //
 //  FolderTemplate.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  The template system (roadmap 001/002): each folder has a template that
 //  decides which specialized entry sheet + default fields it uses. A NEW folder

@@ -1,6 +1,6 @@
 //
 //  PhotoJournalView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  A curated photo album (template .photoJournal). Unlike the master Photos
 //  library (a grid it OWNS), a journal owns nothing — it holds an ordered list
@@ -71,7 +71,7 @@ struct PhotoJournalView: View {
                     }
                 }
             }
-            .alert("Memory Aid LockBox", isPresented: $showStatus) {
+            .alert("Lighthouse", isPresented: $showStatus) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(statusMessage ?? "")
@@ -185,7 +185,7 @@ struct PhotoJournalView: View {
             if PhotoLibraryService.isAuthorized(status) {
                 showPicker = true
             } else {
-                statusMessage = "Photos access is needed to import and move photos into the vault. Enable it in Settings → Memory Aid LockBox → Photos."
+                statusMessage = "Photos access is needed to import and move photos into the vault. Enable it in Settings → Lighthouse → Photos."
                 showStatus = true
             }
         }

@@ -1,6 +1,6 @@
 //
 //  FeedbackView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Created by Michael Fluharty on 4/16/26.
 //
@@ -29,10 +29,10 @@ struct FeedbackView: View {
         return """
         Device: \(device.model)
         System: \(device.systemName) \(device.systemVersion)
-        App: Memory Aid Lockbox \(appVersion)
+        App: Lighthouse \(appVersion)
         """
         #else
-        return "App: Memory Aid Lockbox \(appVersion) (macOS)"
+        return "App: Lighthouse \(appVersion) (macOS)"
         #endif
     }
 
@@ -93,7 +93,7 @@ struct FeedbackView: View {
     }
 
     private func sendFeedback() {
-        let subject = "Memory Aid Lockbox - \(feedbackType)"
+        let subject = "Lighthouse - \(feedbackType)"
         let body = """
         \(feedbackText)
 

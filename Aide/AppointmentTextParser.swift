@@ -1,6 +1,6 @@
 //
 //  AppointmentTextParser.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Parses a pasted/shared appointment-reminder text (e.g. a doctor's SMS) into
 //  Appointment fields (roadmap 025a): practice · date+time · address · phone ·

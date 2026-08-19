@@ -1,6 +1,6 @@
 //
 //  CardFieldExtractor.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Smart, on-device field extraction from a card's OCR text using Apple's
 //  Foundation Models (the on-device LLM). Runs ONLY on Apple-Intelligence-capable

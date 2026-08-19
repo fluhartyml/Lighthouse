@@ -1,6 +1,6 @@
 //
 //  MediaThumbnailer.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Generates small grid thumbnails and reads video metadata. Keeping this in
 //  one place means the grid never has to decode full-resolution media.

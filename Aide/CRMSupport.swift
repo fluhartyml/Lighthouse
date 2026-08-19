@@ -1,6 +1,6 @@
 //
 //  CRMSupport.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Contacts CRM data (roadmap 010a/b/c), stored as JSON collections on the
 //  contact's VaultItem (the additive pattern, no new @Model / relationship):

@@ -1,6 +1,6 @@
 //
 //  NotificationService.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Local notifications for a contact's significant dates (roadmap 010b, added
 //  2026-07-11). Each significant date can carry a per-date lead time (minutes
@@ -74,7 +74,7 @@ enum NotificationService {
             content.title = [label, name].filter { !$0.isEmpty }.joined(separator: " — ")
             content.body = d.date.formatted(date: .abbreviated, time: .shortened)
         } else {
-            content.title = "LockBox reminder"
+            content.title = "Lighthouse reminder"
         }
 
         let request = UNNotificationRequest(identifier: id, content: content, trigger: trigger)

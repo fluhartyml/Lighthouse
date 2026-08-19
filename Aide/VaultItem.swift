@@ -1,6 +1,6 @@
 //
 //  VaultItem.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Created by Michael Fluharty on 4/16/26.
 //
@@ -21,7 +21,7 @@ final class VaultItem {
     var imageData: [Data] = []
 
     /// Ordered references to photos owned by the MASTER Photos library (roadmap
-    /// 2026-07-11: every photo used anywhere in LockBox is stored once in the
+    /// 2026-07-11: every photo used anywhere in Lighthouse is stored once in the
     /// master Photos folder; items hold references, not their own bytes). JSON
     /// [uuidString], CloudKit-safe, mirrors `Folder.journalAssetIDs`. `imageData`
     /// above is kept as a fallback for items not yet migrated to references.

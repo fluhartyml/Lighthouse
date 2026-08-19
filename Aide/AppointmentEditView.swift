@@ -1,6 +1,6 @@
 //
 //  AppointmentEditView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  The specialized create sheet for the Appointments template (roadmap 018).
 //  Fields: Practice/office (the title) · Provider · Date+Time · Prep/instructions

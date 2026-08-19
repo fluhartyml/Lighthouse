@@ -1,6 +1,6 @@
 //
 //  BiometricAuthenticator.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  One place for Face ID / Touch ID challenges, so the app-entry lock, the
 //  per-folder locks, and the Settings gate all behave the same way.

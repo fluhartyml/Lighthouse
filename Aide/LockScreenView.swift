@@ -1,6 +1,6 @@
 //
 //  LockScreenView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Created by Michael Fluharty on 4/16/26.
 //
@@ -31,7 +31,7 @@ struct LockScreenView: View {
                     .frame(width: 140, height: 140)
                     .accessibilityHidden(true)
 
-                Text("Memory Aid Lockbox")
+                Text("Lighthouse")
                     .font(.system(size: 28, weight: .bold))
 
                 Text("Tap to unlock")

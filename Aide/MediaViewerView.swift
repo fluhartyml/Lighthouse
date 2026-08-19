@@ -1,6 +1,6 @@
 //
 //  MediaViewerView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Full-screen viewer for a single vault item: zoomable photo or playable video.
 //

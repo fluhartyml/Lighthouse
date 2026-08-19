@@ -1,6 +1,6 @@
 //
 //  QuickTag.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  User-configurable quick-interaction buttons for a contact's CRM log
 //  (roadmap 010a refinement). App-wide (not per-contact) — your interaction

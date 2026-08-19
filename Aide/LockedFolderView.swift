@@ -1,6 +1,6 @@
 //
 //  LockedFolderView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Shown in place of a protected folder's contents while it's locked, so no
 //  thumbnails or items render until Face ID succeeds. It auto-prompts on appear

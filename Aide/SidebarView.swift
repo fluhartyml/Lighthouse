@@ -1,6 +1,6 @@
 //
 //  SidebarView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Created by Michael Fluharty on 4/16/26.
 //
@@ -37,7 +37,7 @@ struct SidebarView: View {
         #else
         // macOS window is wide — the standard toolbar doesn't crowd or truncate.
         folderList
-            .navigationTitle("Memory Aid LockBox")
+            .navigationTitle("Lighthouse")
             .toolbar {
                 ToolbarItem(placement: .navigation) { overflowMenu }
                 ToolbarItem(placement: .primaryAction) { addFolderButton }
@@ -129,7 +129,7 @@ struct SidebarView: View {
     #if os(iOS)
     private var titleRow: some View {
         HStack {
-            Text("Memory Aid LockBox")
+            Text("Lighthouse")
                 .font(.title2.weight(.bold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)

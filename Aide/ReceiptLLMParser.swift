@@ -1,6 +1,6 @@
 //
 //  ReceiptLLMParser.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  On-device receipt understanding via Apple's Foundation Models (Apple
 //  Intelligence). Vision OCR reads a receipt column-by-column, so item names

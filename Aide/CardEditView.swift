@@ -1,6 +1,6 @@
 //
 //  CardEditView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  The specialized create sheet for the Cards folder (roadmap 006). One sheet
 //  serves credit/debit/loyalty/insurance/ID cards via a Type picker. Sensitive

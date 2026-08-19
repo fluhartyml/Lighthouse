@@ -1,6 +1,6 @@
 //
 //  MediaDetailsView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  The info panel for a vault photo/video (roadmap 014b/c): per-item Title +
 //  Notes (stored on the MediaAsset), plus a metadata viewer that shows EXIF/TIFF/

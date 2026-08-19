@@ -1,6 +1,6 @@
 //
 //  VaultMetadata.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  A tiny, CloudKit-synced marker record that records — once, for the life of a
 //  vault — that the starter folders have been set up. The seeder keys off this

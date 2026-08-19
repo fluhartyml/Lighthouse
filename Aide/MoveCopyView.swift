@@ -1,6 +1,6 @@
 //
 //  MoveCopyView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Internal move/copy between folders (Michael 7/6). Sharing a record "into" the
 //  vault is a folder picker: pick a destination folder, then Move (reassign) or

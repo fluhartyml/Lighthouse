@@ -1,6 +1,6 @@
 //
 //  ReceiptLogoCropper.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Best-effort: pull a store logo out of a receipt image to use as the store
 //  contact's photo (roadmap: receipt → Contacts handoff). Logos sit at the top

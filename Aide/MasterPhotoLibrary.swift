@@ -1,8 +1,8 @@
 //
 //  MasterPhotoLibrary.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
-//  The single source of truth for every photo in LockBox (design locked with
+//  The single source of truth for every photo in Lighthouse (design locked with
 //  Michael 2026-07-11, amber proof doc). All photo BYTES live as MediaAssets owned
 //  by the master Photos folder ("All Photos"); records and journals keep ordered
 //  REFERENCES (asset ids), never their own copies. Each folder surfaces as an

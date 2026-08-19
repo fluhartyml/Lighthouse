@@ -1,6 +1,6 @@
 //
 //  MediaAsset.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  A single photo or video that lives INSIDE the vault — independent of
 //  Apple Photos. The raw bytes are kept in external file storage (not inline

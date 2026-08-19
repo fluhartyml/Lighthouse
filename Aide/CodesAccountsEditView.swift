@@ -1,6 +1,6 @@
 //
 //  CodesAccountsEditView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  The specialized create sheet for the Codes / Accounts folder (roadmap 007) —
 //  the passwords core. Fields: Service name · Username/email · Password ·

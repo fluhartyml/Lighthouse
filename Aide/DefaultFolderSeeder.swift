@@ -1,6 +1,6 @@
 //
 //  DefaultFolderSeeder.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Decides — exactly once per launch — whether to create the starter folders,
 //  and self-heals the duplicate starter folders that the seed-vs-CloudKit-import
@@ -114,7 +114,7 @@ final class DefaultFolderSeeder {
             context.insert(Folder(name: name, iconName: template.defaultIcon, sortOrder: order, template: template))
         }
         try? context.save()
-        print("🌱 [LockBox] Cloud was blank — seeded \(Self.starterDefaults.count) starter folders.")
+        print("🌱 [Lighthouse] Cloud was blank — seeded \(Self.starterDefaults.count) starter folders.")
     }
 
     // MARK: - Seed-once marker
@@ -133,7 +133,7 @@ final class DefaultFolderSeeder {
     private func markSeeded(_ context: ModelContext) {
         context.insert(VaultMetadata(hasSeededDefaults: true))
         try? context.save()
-        print("🔖 [LockBox] Recorded vault as set-up (seed-once marker).")
+        print("🔖 [Lighthouse] Recorded vault as set-up (seed-once marker).")
     }
 
 #if DEBUG
@@ -155,7 +155,7 @@ final class DefaultFolderSeeder {
         try? context.save()
         seedDefaults(context)
         markSeeded(context)
-        print("🧪 [LockBox] DEV reset — vault wiped (incl. seed-once marker) and reseeded to first-run state.")
+        print("🧪 [Lighthouse] DEV reset — vault wiped (incl. seed-once marker) and reseeded to first-run state.")
     }
 #endif
 
@@ -204,7 +204,7 @@ final class DefaultFolderSeeder {
 
         if deletedCount > 0 {
             try? context.save()
-            print("🧹 [LockBox] Removed \(deletedCount) duplicate starter folder(s) — empty duplicates only; content untouched.")
+            print("🧹 [Lighthouse] Removed \(deletedCount) duplicate starter folder(s) — empty duplicates only; content untouched.")
         }
     }
 

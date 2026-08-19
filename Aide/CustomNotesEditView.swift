@@ -1,6 +1,6 @@
 //
 //  CustomNotesEditView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  The specialized create sheet for the "Custom / Notes" template (roadmap
 //  008) — the catch-all. Body-forward: Title · a large multiline Note body ·

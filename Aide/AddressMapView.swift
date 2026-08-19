@@ -1,6 +1,6 @@
 //
 //  AddressMapView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  A small inline map snapshot for a typed address (contacts, receipts,
 //  appointments). Geocodes the address, shows a pinned mini-map, and taps

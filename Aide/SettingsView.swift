@@ -1,6 +1,6 @@
 //
 //  SettingsView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  App preferences. First control is the global auto-lock timeout for protected
 //  folders. Reaching this screen is itself gated behind a Face ID challenge
@@ -59,7 +59,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Notifications")
                 } footer: {
-                    Text("Off (recommended on a shared computer): a significant-date reminder shows only \"LockBox reminder\" on the screen — open the app to see what it's for. On: the reminder shows the name and date on the notification, which anyone using this computer could see.")
+                    Text("Off (recommended on a shared computer): a significant-date reminder shows only \"Lighthouse reminder\" on the screen — open the app to see what it's for. On: the reminder shows the name and date on the notification, which anyone using this computer could see.")
                 }
             }
             // Apply the new timeout to any countdown already running, so lowering

@@ -1,6 +1,6 @@
 //
 //  ConfigureFieldsView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Per-folder "Configure Fields" (roadmap 005a/005b). REMOVE: toggle a template's
 //  built-in fields off to hide them from this folder (reversible — hiding never

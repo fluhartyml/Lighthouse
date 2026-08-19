@@ -1,6 +1,6 @@
 //
 //  AddFolderView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Created by Michael Fluharty on 4/16/26.
 //

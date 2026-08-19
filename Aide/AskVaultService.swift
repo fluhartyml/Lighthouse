@@ -1,6 +1,6 @@
 //
 //  AskVaultService.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  "Ask your vault" — natural-language recall over the vault's items. The user
 //  asks a plain question ("what's mom's Netflix password?") and gets a direct

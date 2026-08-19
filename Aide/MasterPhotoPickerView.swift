@@ -1,6 +1,6 @@
 //
 //  MasterPhotoPickerView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Pick photos already in the master Photos library to reference into a Photo
 //  Journal (the "Add from Library" flow). Multi-select grid; returns the chosen

@@ -1,6 +1,6 @@
 //
 //  EventKitService.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  One shared EventKit surface for every "push to Apple Calendar / Reminders"
 //  action in the app (roadmap 019 appointments · 010b significant dates · 012/013

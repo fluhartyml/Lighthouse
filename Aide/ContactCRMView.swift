@@ -1,6 +1,6 @@
 //
 //  ContactCRMView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  The CRM block on a contact's detail (roadmap 010a/b/c): a follow-up nudge, an
 //  interaction log, and significant dates that push to Apple Calendar. Data lives
@@ -288,7 +288,7 @@ struct ContactCRMView: View {
             switch result {
             case .scheduled: dateStatus = "Reminder set \(d.reminderDescription?.lowercased() ?? "")."
             case .cleared:   dateStatus = nil
-            case .denied:    dateStatus = "Enable notifications for LockBox in Settings to get reminders."
+            case .denied:    dateStatus = "Enable notifications for Lighthouse in Settings to get reminders."
             case .past:      dateStatus = "That reminder time has already passed — no notification set."
             }
         }

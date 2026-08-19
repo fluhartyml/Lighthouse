@@ -1,6 +1,6 @@
 //
 //  ReceiptTextParser.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Turns Vision OCR lines (CardTextRecognizer.recognize → .lines) from a
 //  scanned/photographed receipt into discrete line items + subtotal/tax/total.

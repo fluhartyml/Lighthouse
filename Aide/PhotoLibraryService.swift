@@ -1,6 +1,6 @@
 //
 //  PhotoLibraryService.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Moves media OUT of Apple Photos and into the vault, and exports media back.
 //

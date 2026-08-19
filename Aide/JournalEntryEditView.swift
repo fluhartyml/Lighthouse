@@ -1,6 +1,6 @@
 //
 //  JournalEntryEditView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  The specialized create sheet for the Journal template (roadmap 009).
 //  Fields: Date+Time (auto-stamped to the second, editable so you can place an

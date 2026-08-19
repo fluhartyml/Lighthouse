@@ -1,6 +1,6 @@
 //
 //  ContactCardService.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Secure contact cards: an item's contact fields stay locked in the vault, but
 //  can be (1) SHARED OUT as a standard .vcf vCard via the share sheet, or (2)

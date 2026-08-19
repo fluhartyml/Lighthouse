@@ -1,6 +1,6 @@
 //
 //  MetadataService.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Read + edit image metadata (roadmap 014a/b). The app PRESERVES all metadata:
 //  imported media keeps its original bytes as-is (see PhotoLibraryService — no

@@ -1,6 +1,6 @@
 //
 //  MediaLibraryView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  The Photos folder, reimagined as a media library that lives INSIDE the
 //  vault: photos and videos are moved in from Apple Photos, viewed/played
@@ -108,7 +108,7 @@ struct MediaLibraryView: View {
             } message: {
                 Text("Finds any photo stored more than once, keeps a single copy of each, and repoints every record and album to it. Nothing you see disappears — only the redundant copies are freed.")
             }
-            .alert("Memory Aid LockBox", isPresented: $showStatus) {
+            .alert("Lighthouse", isPresented: $showStatus) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(statusMessage ?? "")
@@ -295,7 +295,7 @@ struct MediaLibraryView: View {
             if PhotoLibraryService.isAuthorized(status) {
                 showPicker = true
             } else {
-                statusMessage = "Photos access is needed to move photos and videos into the vault. Enable it in Settings → Memory Aid LockBox → Photos."
+                statusMessage = "Photos access is needed to move photos and videos into the vault. Enable it in Settings → Lighthouse → Photos."
                 showStatus = true
             }
         }

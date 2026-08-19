@@ -1,6 +1,6 @@
 //
 //  ItemDetailView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Created by Michael Fluharty on 4/16/26.
 //
@@ -313,7 +313,7 @@ struct ItemDetailView: View {
         .alert("Couldn't add location", isPresented: $showLocationError) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Location is off or unavailable. Enable it in Settings → Memory Aid LockBox → Location.")
+            Text("Location is off or unavailable. Enable it in Settings → Lighthouse → Location.")
         }
         #endif
     }
@@ -575,7 +575,7 @@ struct ItemDetailView: View {
         let ics = """
         BEGIN:VCALENDAR
         VERSION:2.0
-        PRODID:-//Memory Aid LockBox//EN
+        PRODID:-//Lighthouse//EN
         BEGIN:VEVENT
         SUMMARY:\(esc(item.title.isEmpty ? "Appointment" : item.title))
         DTSTART:\(start)

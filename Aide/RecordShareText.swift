@@ -1,6 +1,6 @@
 //
 //  RecordShareText.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Cross-platform text summary of a record for sharing. iOS shares this plus the
 //  images (UIActivityViewController); macOS shares this text via ShareLink. Kept

@@ -1,6 +1,6 @@
 //
 //  DocumentScannerMac.swift
-//  Memory Aid Lockbox
+//  Lighthouse
 //
 //  macOS-only USB / network scanner support via ImageCaptureCore (the same
 //  framework Image Capture and the Printers & Scanners panel use). Browses for

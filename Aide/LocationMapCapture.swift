@@ -1,6 +1,6 @@
 //
 //  LocationMapCapture.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Manual "Tag location" support for Notes / Journal / Receipts:
 //   • LocationFetcher — one-shot current-coordinate fetch (iOS + macOS).

@@ -1,6 +1,6 @@
 //
 //  CardTextRecognizer.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  On-device OCR for "scan a card, fill the fields." Uses the Vision framework
 //  (fully on-device, no Apple Intelligence hardware required, works on every

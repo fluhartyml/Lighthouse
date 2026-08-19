@@ -1,6 +1,6 @@
 //
 //  QuickTagsEditorView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Settings editor for the app-wide quick-interaction tags (QuickTag). Add,
 //  rename, re-icon, reorder, or remove the one-tap buttons that appear in a

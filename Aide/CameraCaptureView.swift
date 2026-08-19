@@ -1,6 +1,6 @@
 //
 //  CameraCaptureView.swift
-//  Memory Aid LockBox
+//  Lighthouse
 //
 //  Rear/front camera photo capture via AVCaptureSession. Replaces the old
 //  UIImagePickerController implementation, which on iOS 27 / 16-series hardware
