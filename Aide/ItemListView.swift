@@ -19,7 +19,6 @@ struct ItemListView: View {
     @Query private var allMedia: [MediaAsset]
     @State private var showAddItem = false
     @State private var showAddContact = false
-    @State private var showExistingPicker = false
     @State private var showAddCard = false
     @State private var showAddCodes = false
     @State private var showAddJournal = false
@@ -92,19 +91,20 @@ struct ItemListView: View {
         }
         #endif
         .toolbar {
+            // Plus adds a new record, in every folder including contacts.
+            //
+            // It briefly offered a two-item menu — New Contact / Add Existing… —
+            // and Michael took it back out (2026-08-20): "i would remove both
+            // options and go directly to add new contact." He is right, and for a
+            // better reason than the picker misbehaving. Add Existing only lists
+            // contacts sitting in OTHER contacts folders, so on a vault with one
+            // such folder it always comes up empty; and it re-homes a card rather
+            // than letting it live in two folders, which is what it would actually
+            // need to do. So it was charging every new-contact tap an extra step to
+            // offer something that cannot help until the contacts master lands.
+            // ExistingContactPickerView is kept, unreferenced, for that day.
             ToolbarItem(placement: .primaryAction) {
-                if folder.template == .contacts {
-                    Menu {
-                        Button { addTapped() } label: { Label("New Contact", systemImage: "person.badge.plus") }
-                        Button { showExistingPicker = true } label: {
-                            Label("Add Existing…", systemImage: "person.crop.circle.badge.checkmark")
-                        }
-                    } label: {
-                        Label("Add Item", systemImage: "plus")
-                    }
-                } else {
-                    Button { addTapped() } label: { Label("Add Item", systemImage: "plus") }
-                }
+                Button { addTapped() } label: { Label("Add Item", systemImage: "plus") }
             }
             // Per-folder menu: Configure Fields (005a/b) for every item folder,
             // plus Journal export (roadmap 009 + Michael 7/6).
@@ -180,9 +180,6 @@ struct ItemListView: View {
             ContactEditView(folder: folder)
         }
         #else
-        .sheet(isPresented: $showExistingPicker) {
-            ExistingContactPickerView(destination: folder) { addExistingContacts($0) }
-        }
         .sheet(isPresented: $showAddContact) {
             ContactEditView(folder: folder)
         }
@@ -284,19 +281,6 @@ struct ItemListView: View {
                 modelContext.insert(newItem)
             }
             return true
-        }
-    }
-
-    /// Add an existing contact to this folder rather than typing a second card
-    /// for the same person. Mirrors the photo library's picker (Michael, 069).
-    private func addExistingContacts(_ items: [VaultItem]) {
-        for item in items {
-            // A folder is a view over records, so putting someone in a second
-            // folder should not clone them. Until VaultItem carries a reference
-            // list of its own, the honest move is to re-home the record and note
-            // it in "Appears in" — never to duplicate the card and split its
-            // history in two.
-            item.folder = folder
         }
     }
 

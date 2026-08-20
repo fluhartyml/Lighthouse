@@ -20,6 +20,16 @@
 import SwiftUI
 import SwiftData
 
+/// NOT CURRENTLY REACHABLE — kept deliberately, not abandoned.
+///
+/// The "+" in a contacts folder briefly offered New Contact / Add Existing…, and
+/// Michael took the menu back out (2026-08-20) so the plus goes straight to a new
+/// contact. Two reasons, and the first is a plain bug: this sheet was only ever
+/// presented in ItemListView's macOS branch, so on iOS the menu item did nothing
+/// at all. The second is the real one — adding an existing contact here RE-HOMES
+/// the card rather than letting it live in two folders, and proper multi-folder
+/// membership needs the contacts master. When that lands, re-present this sheet
+/// and have it add a reference instead of moving the record.
 struct ExistingContactPickerView: View {
     /// The folder the chosen contacts are being added to.
     let destination: Folder
