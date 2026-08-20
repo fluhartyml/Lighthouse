@@ -447,22 +447,10 @@ struct ItemDetailView: View {
 
     // MARK: - Notes
 
-    private var notesSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(notesLabel)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(.secondary)
-
-            TextEditor(text: $item.notes)
-                // Receipts keep a monospaced, column-preserved layout dump.
-                .font(.system(size: isReceiptItem ? 12 : 18,
-                              design: isReceiptItem ? .monospaced : .default))
-                .frame(minHeight: 120)
-                .scrollContentBackground(.hidden)
-                .padding(8)
-                .background(.ultraThinMaterial)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-        }
+    /// The record's notes. Returns the CONCRETE type, not `some View` — the rule
+    /// this view learned the hard way this morning (see ContactFieldRow.swift).
+    private var notesSection: RecordNotesSection {
+        RecordNotesSection(item: item, label: notesLabel, monospaced: isReceiptItem)
     }
 
     // MARK: - Card
