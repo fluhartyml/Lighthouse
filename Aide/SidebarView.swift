@@ -25,6 +25,8 @@ struct SidebarView: View {
     @Binding var showDuplicateReview: Bool
     /// Opens every note in the vault in one list.
     @Binding var showAllNotes: Bool
+    /// Opens every dated entry in the vault in one list.
+    @Binding var showAllDates: Bool
     @Environment(\.modelContext) private var modelContext
     @Environment(VaultLock.self) private var vaultLock
     @State private var editingFolder: Folder?
@@ -200,6 +202,11 @@ struct SidebarView: View {
                 }
             } label: {
                 Label("All Photos", systemImage: "photo.on.rectangle.angled")
+            }
+            Button {
+                showAllDates = true
+            } label: {
+                Label("All Dates", systemImage: "calendar")
             }
             Button {
                 showAllNotes = true

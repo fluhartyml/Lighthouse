@@ -34,6 +34,7 @@ struct VaultTabView: View {
     @State private var showPhotoLibrary = false
     @State private var showDuplicateReview = false
     @State private var showAllNotes = false
+    @State private var showAllDates = false
 
     var body: some View {
         // Two-column split: folders sidebar + a content column that pushes the
@@ -52,7 +53,8 @@ struct VaultTabView: View {
                 showResetVaultConfirm: $showResetVaultConfirm,
                 showPhotoLibrary: $showPhotoLibrary,
                 showDuplicateReview: $showDuplicateReview,
-                showAllNotes: $showAllNotes
+                showAllNotes: $showAllNotes,
+                showAllDates: $showAllDates
             )
             // Give the folders column enough width that names like "Photos"/"Notes"
             // don't truncate.
@@ -92,6 +94,7 @@ struct VaultTabView: View {
                 selectedItem = item
             }
         }
+        .sheet(isPresented: $showAllDates) { AllDatesView() }
         .sheet(isPresented: $showAllNotes) { AllNotesView() }
         .sheet(isPresented: $showDuplicateReview) { DuplicateReviewView() }
         .sheet(isPresented: $showPhotoLibrary) {
