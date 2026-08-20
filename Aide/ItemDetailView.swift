@@ -19,6 +19,10 @@ import Contacts
 
 struct ItemDetailView: View {
     @Bindable var item: VaultItem
+    /// Optional: jump to one of the folders this record appears in. Nil at call
+    /// sites that have nowhere to navigate to, in which case the "Appears in"
+    /// rows render as plain labels rather than dead buttons.
+    var openFolder: ((Folder) -> Void)? = nil
     @Environment(\.modelContext) private var modelContext
     /// Master library, in memory, so photo references resolve without re-fetching.
     @Query private var allMedia: [MediaAsset]
@@ -182,6 +186,7 @@ struct ItemDetailView: View {
                 // Secure contact card fields + share / add-to-Contacts
                 if isContactItem {
                     contactSection
+                    appearsInSection
                     // CRM: interaction log · significant dates · follow-up (010a/b/c)
                     ContactCRMView(item: item)
                 }
@@ -967,6 +972,52 @@ struct ItemDetailView: View {
         // the vCard already stored on the record, only where they are still
         // empty. Lazy, like the photo-reference migration — no migration pass.
         .onAppear { item.backfillNamesFromVCardIfNeeded() }
+    }
+
+    /// Every folder this record appears in, as links (Michael, 2026-08-19).
+    ///
+    /// He asked for this instead of per-folder roles: rather than labelling the
+    /// same person differently in each folder, the card simply tells you where it
+    /// lives and lets you tap through. Nearly free, because once folders reference
+    /// records the reverse lookup is already known — and it is the same idea that
+    /// makes the "used in 3 places, delete everywhere?" warning meaningful.
+    @ViewBuilder
+    private var appearsInSection: some View {
+        let homes = ([item.folder] + otherFoldersReferencing).compactMap { $0 }
+        if homes.count > 1 {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Appears in")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                ForEach(homes, id: \.persistentModelID) { f in
+                    if let openFolder {
+                        Button { openFolder(f) } label: {
+                            Label(f.name, systemImage: f.iconName)
+                                .font(.system(size: 18))
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.tint)
+                    } else {
+                        Label(f.name, systemImage: f.iconName)
+                            .font(.system(size: 18))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .padding(.top, 4)
+        }
+    }
+
+    /// Folders other than this record's own that point at it. Reads the same
+    /// reference stores the counting does, so it can never disagree with them.
+    private var otherFoldersReferencing: [Folder] {
+        let mine = item.assetIDs
+        guard !mine.isEmpty else { return [] }
+        let all = (try? modelContext.fetch(FetchDescriptor<Folder>())) ?? []
+        return all.filter { f in
+            f.persistentModelID != item.folder?.persistentModelID
+                && !Set(f.journalAssetIDs).isDisjoint(with: Set(mine))
+        }
     }
 
     #if os(iOS)
