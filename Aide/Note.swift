@@ -32,7 +32,7 @@ import Foundation
 import SwiftData
 
 @Model
-final class Note {
+final class Note: Identifiable {
     var id: UUID = UUID()
 
     /// Optional, and it stays optional — Michael, 2026-08-20: "yes as they are and
@@ -50,6 +50,30 @@ final class Note {
     /// it to be (locked 2026-08-19).
     var origin: String = ""
     var originIcon: String = "note.text"
+
+    // MARK: - Recording (Michael's Transcript Keeper port, 2026-08-20)
+    //
+    // A note can carry a recording. The FILE NAME is stored, not the bytes: the
+    // audio lives on disk via NoteAudioStore, committed the instant recording
+    // stops and before transcription is attempted, because the recording is
+    // irreplaceable and the transcript is regenerable.
+    //
+    // `transcript` being empty while `audioFileName` is not is a normal, expected
+    // state — it means "you have the audio, transcript pending", which is the
+    // degraded outcome the design aims for instead of losing anything.
+
+    /// File name of this note's recording within NoteAudioStore, if it has one.
+    var audioFileName: String = ""
+    /// Seconds of audio captured.
+    var audioDurationSeconds: Double = 0
+    /// The transcript, once produced. Re-runnable against the saved file.
+    var transcript: String = ""
+    /// Why the last transcription attempt did not produce text, if it did not.
+    /// Shown to the user rather than swallowed — a silent failure is what cost
+    /// Michael his doctor's visit transcript on 17 August.
+    var transcriptError: String = ""
+
+    var hasAudio: Bool { !audioFileName.isEmpty }
 
     /// What the note is displayed as when it has no title of its own: its first
     /// line. Keeps every row of the master list readable without forcing a title

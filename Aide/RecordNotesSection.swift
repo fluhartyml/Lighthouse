@@ -69,6 +69,13 @@ struct RecordNotesSection: View {
                 .background(.ultraThinMaterial)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
 
+            // A note carrying a recording says so. Invisible audio is the failure
+            // this whole design exists to prevent — on 17 August the recording was
+            // fine and Michael had no way to tell.
+            ForEach(notes.filter(\.hasAudio)) { note in
+                NoteAudioBadge(note: note)
+            }
+
             // Only from the SECOND note onward does this look like a list.
             ForEach(notes.dropFirst()) { note in
                 NoteRow(note: note) { remove(note) }
@@ -152,5 +159,50 @@ private struct NoteRow: View {
         }
         let others = otherHolders == 1 ? "1 other place" : "\(otherHolders) other places"
         return "It stays in \(others), so only this record stops pointing at it."
+    }
+}
+
+
+/// What a note with a recording shows: that the audio exists, how long it is, and
+/// honestly what happened to the transcript.
+///
+/// "Transcript pending" is a REAL, EXPECTED state, not an error to hide. The
+/// recording is irreplaceable and the transcript is regenerable, so a failed or
+/// unfinished transcription degrades to "you have the audio" — and says so, rather
+/// than looking like nothing happened, which is exactly how Michael lost an hour
+/// on 17 August wondering whether his doctor's visit had recorded at all.
+struct NoteAudioBadge: View {
+    let note: Note
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "waveform")
+                .font(.system(size: 18))
+                .foregroundStyle(.tint)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Recording · \(minutesSeconds)")
+                    .font(.system(size: 17, weight: .semibold))
+                Text(status)
+                    .font(.system(size: 15))
+                    .foregroundStyle(note.transcriptError.isEmpty ? Color.secondary : Color.red)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .background(.ultraThinMaterial)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var minutesSeconds: String {
+        let s = Int(note.audioDurationSeconds.rounded())
+        return String(format: "%d:%02d", s / 60, s % 60)
+    }
+
+    private var status: String {
+        if !note.transcriptError.isEmpty {
+            return "Audio saved. Transcript failed — \(note.transcriptError)"
+        }
+        if note.transcript.isEmpty { return "Audio saved. Transcript pending." }
+        return "Transcribed."
     }
 }

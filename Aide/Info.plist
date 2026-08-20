@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Lighthouse records audio into a note when you tap Record, so a meeting or conversation is kept with the note about it. Recording only happens while you have the recording screen open, and it is always shown on screen.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Lighthouse turns a recording into text on this device. The audio is never sent anywhere.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Lighthouse uses the camera to scan cards and documents.</string>
 	<key>NSFaceIDUsageDescription</key>

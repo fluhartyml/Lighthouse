@@ -28,6 +28,10 @@ struct CustomNotesEditView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
     @State private var notes = ""
+    #if os(iOS)
+    /// The note a recording is being made into, once Record has created it.
+    @State private var recordingNote: Note?
+    #endif
     @State private var attachedImages: [Data] = []
     @State private var hasLoadedInitial = false
     @State private var showScanner = false
@@ -96,6 +100,11 @@ struct CustomNotesEditView: View {
                         .font(.system(size: 13))
                 }
             }
+            #if os(iOS)
+            .sheet(item: $recordingNote) { note in
+                NoteRecorderView(note: note)
+            }
+            #endif
             #if os(macOS)
             .formStyle(.grouped)
             .frame(minWidth: 480, minHeight: 640)
@@ -157,6 +166,10 @@ struct CustomNotesEditView: View {
             #if os(iOS)
             captureButton("Scan", systemImage: "doc.viewfinder") { showScanner = true }
             captureButton("Camera", systemImage: "camera") { showCamera = true }
+            // The fourth answer to "how do I get something into this note?"
+            // (Michael, 2026-08-20). Not a new screen concept — a peer of the
+            // three beside it.
+            captureButton("Record", systemImage: "mic") { startRecording() }
             #else
             captureButton("Scan", systemImage: "scanner") { showScannerMac = true }
             #endif
@@ -290,6 +303,14 @@ struct CustomNotesEditView: View {
     // MARK: - Save
 
     private func save() {
+        _ = persist()
+        dismiss()
+    }
+
+    /// Create the record and hand it back, so Record can bring it into existence
+    /// before the recording starts rather than after.
+    @discardableResult
+    private func persist() -> VaultItem {
         let newItem = VaultItem(
             title: title.isEmpty ? "Untitled" : title,
             notes: notes,
@@ -299,8 +320,23 @@ struct CustomNotesEditView: View {
         newItem.locationLatitude = taggedLat
         newItem.locationLongitude = taggedLon
         modelContext.insert(newItem)
-        dismiss()
+        return newItem
     }
+
+    #if os(iOS)
+    /// Start a recording from the capture row.
+    ///
+    /// THE NOTE EXISTS THE MOMENT YOU HIT RECORD — Michael's own idea, from the
+    /// day he described how his doctor's visit should have gone. The record and
+    /// its note are created FIRST, so the audio has a home from the first second
+    /// and the failure he actually hit (a recording with nowhere to land when
+    /// transcription died) becomes structurally impossible rather than something
+    /// a save step has to catch afterwards.
+    private func startRecording() {
+        let item = persist()
+        recordingNote = item.primaryNote(in: modelContext, creatingIfNeeded: true)
+    }
+    #endif
 }
 
 // Lets `Data` drive `.sheet(item:)` — used by ItemDetailView's image viewer.
