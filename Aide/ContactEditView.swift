@@ -677,7 +677,7 @@ struct ContactEditView: View {
         HStack(spacing: 10) {
             Image(systemName: "lock.shield").font(.system(size: 18))
             Text("Owner: triple-click the side button to lock the phone to this screen (Guided Access).")
-                .font(.system(size: 13))
+                .font(.system(size: 18))
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -53,6 +53,10 @@ struct ItemDetailView: View {
     @State private var contactShareFile: ShareableFile?
     @State private var isReadingContact = false
     /// A capture waiting on the read-it-too offer.
+    #if os(iOS)
+    /// The note a recording is being made into.
+    @State private var transcribingNote: Note?
+    #endif
     @State private var offeringToRead = false
     @State private var capturedForReading: [Data] = []
     @State private var showHoursScanner = false
@@ -290,6 +294,9 @@ struct ItemDetailView: View {
                 offerToRead(pages)
             }
         }
+        .sheet(item: $transcribingNote) { note in
+            NoteRecorderView(note: note)
+        }
         // EVERY CAPTURE PRODUCES AN ARTIFACT. SOME ARTIFACTS CAN BE READ. YOU KEEP
         // THE ARTIFACT, THE READING, OR BOTH — Michael, 2026-08-20, on being asked
         // whether Scan should file the pages or extract the text: "it should give
@@ -418,7 +425,7 @@ struct ItemDetailView: View {
                             Image(systemName: "mappin.and.ellipse").font(.system(size: 16))
                         }
                         Text(capturingLocation ? "Tagging…" : "Tag current location")
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.system(size: 18, weight: .semibold))
                     }
                 }
                 .buttonStyle(.plain)
@@ -1098,6 +1105,14 @@ struct ItemDetailView: View {
         }
     }
 
+    #if os(iOS)
+    /// Open the recorder against this record's note, creating the note first if it
+    /// does not exist yet — the note exists the moment you hit record.
+    private func startTranscribing() {
+        transcribingNote = item.primaryNote(in: modelContext, creatingIfNeeded: true)
+    }
+    #endif
+
     /// Offer to read a just-captured image, having already kept it.
     private func offerToRead(_ images: [Data]) {
         guard !images.isEmpty else { return }
@@ -1206,7 +1221,7 @@ struct ItemDetailView: View {
                         Image(systemName: "photo.badge.plus")
                             .font(.system(size: 24))
                         Text("Library")
-                            .font(.system(size: 14))
+                            .font(.system(size: 18))
                     }
                 }
                 .buttonStyle(.plain)
@@ -1219,7 +1234,7 @@ struct ItemDetailView: View {
                         Image(systemName: "camera")
                             .font(.system(size: 24))
                         Text("Camera")
-                            .font(.system(size: 14))
+                            .font(.system(size: 18))
                     }
                 }
 
@@ -1230,7 +1245,26 @@ struct ItemDetailView: View {
                         Image(systemName: "doc.viewfinder")
                             .font(.system(size: 24))
                         Text("Scan")
-                            .font(.system(size: 14))
+                            .font(.system(size: 18))
+                    }
+                }
+
+                // The fourth capture button, and it belongs HERE as much as on the
+                // new-note sheet. Michael, 2026-08-20: "to the right of scan it
+                // should have a microphone transcribe". It was missing from an
+                // existing note entirely, so he could record while creating a note
+                // and never again.
+                //
+                // Labelled "Transcribe", his word, and the better one: recording is
+                // the mechanism, a transcript is what he is actually after.
+                Button {
+                    startTranscribing()
+                } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: "mic")
+                            .font(.system(size: 24))
+                        Text("Transcribe")
+                            .font(.system(size: 18))
                     }
                 }
                 #endif

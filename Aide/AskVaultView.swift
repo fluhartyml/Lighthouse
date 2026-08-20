@@ -100,7 +100,7 @@ struct AskVaultView: View {
                                 Image(systemName: "doc.text")
                                     .foregroundStyle(.secondary)
                                 Text(item.title.isEmpty ? "Untitled" : item.title)
-                                    .font(.system(size: 16))
+                                    .font(.system(size: 18))
                                 Spacer()
                                 Image(systemName: "chevron.right")
                                     .font(.system(size: 13))

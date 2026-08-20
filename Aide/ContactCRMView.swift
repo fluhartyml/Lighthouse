@@ -203,7 +203,7 @@ struct ContactCRMView: View {
                         Image(systemName: icon(for: entry)).foregroundStyle(.blue)
                             .frame(width: 22)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(label(for: entry)).font(.system(size: 17, weight: .semibold))
+                            Text(label(for: entry)).font(.system(size: 18, weight: .semibold))
                             if !entry.note.isEmpty {
                                 Text(entry.note).font(.system(size: 18))
                             }

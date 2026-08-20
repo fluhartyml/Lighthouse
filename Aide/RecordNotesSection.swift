@@ -185,48 +185,110 @@ private struct NoteRow: View {
 /// unfinished transcription degrades to "you have the audio" — and says so, rather
 /// than looking like nothing happened, which is exactly how Michael lost an hour
 /// on 17 August wondering whether his doctor's visit had recorded at all.
+/// The recording on a note, shown as the FILE it is.
+///
+/// Michael, 2026-08-20: "where it says recording should be the actual audio file
+/// and if you long press it should play or also have a share icon."
+///
+/// He is describing the thing he actually did on 17 August. When the transcription
+/// failed he reached for the SHARE SHEET to get the recording out — that was his
+/// only escape hatch, and it is how the file survived at all. So sharing is not a
+/// convenience here; it is the path he already knows works when something else
+/// does not.
+///
+/// Long-press plays. The share button is always visible rather than hidden behind
+/// the same gesture, because a recording you cannot get out of the app is a
+/// recording you can lose.
 struct NoteAudioBadge: View {
     let note: Note
 
     @State private var player: AVAudioPlayer?
     @State private var isPlaying = false
     @State private var problem = ""
+    @State private var sharing: AudioFileToShare?
+    @State private var confirmingDelete = false
 
     var body: some View {
         HStack(spacing: 12) {
-            // PLAY IT BACK. Michael asked what the app actually does with the
-            // audio, and the honest answer was that it saved it and gave him no
-            // way to hear it. An irreplaceable recording you cannot listen to is
-            // close to useless.
-            Button(action: toggle) {
-                Image(systemName: isPlaying ? "pause.circle.fill" : "play.circle.fill")
-                    .font(.system(size: 40))
-                    .foregroundStyle(.tint)
-            }
-            .buttonStyle(.plain)
-            .disabled(fileURL == nil)
+            Image(systemName: isPlaying ? "waveform.circle.fill" : "waveform.circle")
+                .font(.system(size: 40))
+                .foregroundStyle(.tint)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("Recording · \(minutesSeconds)")
+                // The actual file, named, because that is what it is.
+                Text(note.audioFileName.isEmpty ? "Recording" : note.audioFileName)
                     .font(.system(size: 18, weight: .semibold))
-                Text(problem.isEmpty ? status : problem)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Text(subtitle)
                     .font(.system(size: 18))
                     .foregroundStyle(note.transcriptError.isEmpty && problem.isEmpty ? Color.secondary : Color.red)
             }
+
             Spacer(minLength: 0)
+
+            Button { share() } label: {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 24))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.tint)
         }
         .padding(10)
         .background(.ultraThinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 12))
+        .contentShape(Rectangle())
+        // All three actions on ONE gesture. Michael asked for long-press to play,
+        // then asked for long-press or swipe to DELETE the audio while keeping the
+        // transcript — which collides. A menu resolves it without making him
+        // remember which gesture does what, and this row is not in a List so swipe
+        // actions are not available to it anyway.
+        .contextMenu {
+            Button { togglePlay() } label: {
+                Label(isPlaying ? "Stop" : "Play", systemImage: isPlaying ? "stop.fill" : "play.fill")
+            }
+            Button { share() } label: {
+                Label("Share Audio", systemImage: "square.and.arrow.up")
+            }
+            Divider()
+            Button(role: .destructive) { confirmingDelete = true } label: {
+                Label("Delete Audio", systemImage: "trash")
+            }
+        }
+        .confirmationDialog("Delete the recording?",
+                            isPresented: $confirmingDelete,
+                            titleVisibility: .visible) {
+            Button("Delete Audio", role: .destructive) { deleteAudio() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(deleteWarning)
+        }
         .onDisappear { stop() }
+        #if os(iOS)
+        .sheet(item: $sharing) { file in
+            ShareActivityView(items: [file.url])
+        }
+        #endif
+    }
+
+    private var subtitle: String {
+        if !problem.isEmpty { return problem }
+        if !note.transcriptError.isEmpty { return "Audio saved. \(note.transcriptError)" }
+        let length = minutesSeconds
+        if note.transcript.isEmpty { return "\(length) · transcript pending. Long-press for options." }
+        return isPlaying ? "\(length) · playing." : "\(length) · transcribed. Long-press for options."
+    }
+
+    private var minutesSeconds: String {
+        let s = Int(note.audioDurationSeconds.rounded())
+        return String(format: "%d:%02d", s / 60, s % 60)
     }
 
     private var fileURL: URL? { NoteAudioStore.url(forFileName: note.audioFileName) }
 
-    private func toggle() {
+    private func togglePlay() {
         if isPlaying { stop(); return }
         guard let url = fileURL else {
-            // Says so rather than doing nothing — the lesson from the record button.
             problem = "The audio file is missing from this device."
             return
         }
@@ -252,16 +314,40 @@ struct NoteAudioBadge: View {
         isPlaying = false
     }
 
-    private var minutesSeconds: String {
-        let s = Int(note.audioDurationSeconds.rounded())
-        return String(format: "%d:%02d", s / 60, s % 60)
+    private func share() {
+        guard let url = fileURL else {
+            problem = "The audio file is missing, so there is nothing to share."
+            return
+        }
+        sharing = AudioFileToShare(url: url)
     }
 
-    private var status: String {
-        if !note.transcriptError.isEmpty {
-            return "Audio saved. Transcript failed — \(note.transcriptError)"
-        }
-        if note.transcript.isEmpty { return "Audio saved. Transcript pending." }
-        return "Transcribed."
+    /// Delete the audio and KEEP the transcript — Michael, 2026-08-20: "delete the
+    /// audio leaving the transcribed text untouched." Sensible: the audio is by far
+    /// the largest thing this app stores and the transcript is what he will read.
+    ///
+    /// But it inverts the rule the whole feature was built on. The recording is
+    /// irreplaceable and the transcript is REGENERABLE FROM IT — delete the audio
+    /// and that stops being true, so the transcript becomes the irreplaceable thing
+    /// and can never be re-run or corrected against the original. The warning says
+    /// exactly that, because it is the one consequence he cannot see.
+    private var deleteWarning: String {
+        note.transcript.isEmpty
+            ? "There is no transcript, so deleting the audio deletes the whole recording. This cannot be undone."
+            : "The transcript stays. But it can never be re-run or checked against the original again, because the original is what you are deleting. This cannot be undone."
     }
+
+    private func deleteAudio() {
+        stop()
+        NoteAudioStore.delete(fileName: note.audioFileName)
+        note.audioFileName = ""
+        note.audioDurationSeconds = 0
+        note.dateModified = Date()
+    }
+}
+
+/// A file being handed to the share sheet.
+private struct AudioFileToShare: Identifiable {
+    let url: URL
+    var id: String { url.path }
 }

@@ -277,7 +277,7 @@ struct CardEditView: View {
                 else { Image(systemName: "doc.viewfinder").font(.system(size: 22)) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(isReading ? "Reading…" : "Scan Card")
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.system(size: 18, weight: .semibold))
                     Text("Front & back — fills the fields for you")
                         .font(.system(size: 18)).foregroundStyle(.secondary)
                 }

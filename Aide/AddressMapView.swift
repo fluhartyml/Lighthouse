@@ -161,7 +161,7 @@ struct TagLocationControl: View {
                             Image(systemName: "mappin.and.ellipse").font(.system(size: 16))
                         }
                         Text(busy ? "Tagging…" : "Tag current location")
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.system(size: 18, weight: .semibold))
                     }
                 }
                 .buttonStyle(.plain)

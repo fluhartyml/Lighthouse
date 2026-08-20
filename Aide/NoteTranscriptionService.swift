@@ -156,9 +156,25 @@ enum NoteTranscriptionService {
         var lines: [String] = []
         var current: String?
         var buffer = ""
+        // Tracks the last speaker the diarizer actually had an opinion about.
+        var lastKnown = "Speaker 1"
         for token in tokens {
             let mid = (token.start + token.end) / 2
-            let raw = spans.isEmpty ? "Speaker 1" : (speaker(at: mid).map(label) ?? "Speaker ?")
+            // A gap in the spans means the diarizer had NO OPINION about this
+            // moment — not that a different person spoke. It used to emit
+            // "Speaker ?", which leaked a placeholder into Michael's transcript
+            // AND could not be renamed, because it was never a real detected
+            // speaker. Carrying the previous speaker forward is both truer to what
+            // the diarizer said and readable.
+            let raw: String
+            if spans.isEmpty {
+                raw = "Speaker 1"
+            } else if let found = speaker(at: mid).map(label) {
+                raw = found
+                lastKnown = found
+            } else {
+                raw = lastKnown
+            }
             let shown = names[raw] ?? raw
             if shown != current {
                 if let c = current, !buffer.trimmingCharacters(in: .whitespaces).isEmpty {

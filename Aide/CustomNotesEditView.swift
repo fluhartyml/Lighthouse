@@ -169,7 +169,7 @@ struct CustomNotesEditView: View {
             // The fourth answer to "how do I get something into this note?"
             // (Michael, 2026-08-20). Not a new screen concept — a peer of the
             // three beside it.
-            captureButton("Record", systemImage: "mic") { startRecording() }
+            captureButton("Transcribe", systemImage: "mic") { startRecording() }
             #else
             captureButton("Scan", systemImage: "scanner") { showScannerMac = true }
             #endif
@@ -270,7 +270,7 @@ struct CustomNotesEditView: View {
                     Image(systemName: "text.viewfinder").font(.system(size: 18))
                 }
                 Text(isReadingCard ? "Reading…" : "Fill from image")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 18, weight: .semibold))
             }
         }
         .buttonStyle(.plain)
