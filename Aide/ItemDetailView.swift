@@ -27,6 +27,12 @@ struct ItemDetailView: View {
     /// the item is on references, else its legacy inline blobs. The single read
     /// path for every image the detail shows.
     private var photoList: [Data] { item.photoData(resolvedFrom: allMedia) }
+    /// Read vs. edit (Michael, 2026-08-19). The detail view used to be permanently
+    /// live, so every empty field sat on screen as a grey placeholder row — noise
+    /// on a card you mostly READ. Reading now hides empty fields; tapping Edit
+    /// brings them all back so there is somewhere to type.
+    @State private var isEditing = false
+
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var headerPhoto: PhotosPickerItem?
     @State private var showLibraryPicker = false
@@ -207,6 +213,13 @@ struct ItemDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .toolbar {
+            // Read by default; Edit reveals every field, including the empty ones.
+            ToolbarItem(placement: .primaryAction) {
+                Button(isEditing ? "Done" : "Edit") {
+                    withAnimation(.easeInOut(duration: 0.2)) { isEditing.toggle() }
+                }
+                .fontWeight(isEditing ? .semibold : .regular)
+            }
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     #if os(iOS)
@@ -970,7 +983,15 @@ struct ItemDetailView: View {
     }
     #endif
 
+    @ViewBuilder
     private func contactField(_ label: String, text: Binding<String>, systemImage: String) -> some View {
+        // An empty field is only worth screen space while you are editing.
+        if isEditing || !text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            contactFieldBody(label, text: text, systemImage: systemImage)
+        }
+    }
+
+    private func contactFieldBody(_ label: String, text: Binding<String>, systemImage: String) -> some View {
         HStack(spacing: 10) {
             Image(systemName: systemImage)
                 .font(.system(size: 16))
