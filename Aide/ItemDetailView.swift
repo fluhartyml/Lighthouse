@@ -37,9 +37,6 @@ struct ItemDetailView: View {
     /// brings them all back so there is somewhere to type.
     @State private var isEditing = false
 
-    /// Whether the folded-away identifiers on the full contact card are showing.
-    @State private var showAllContactRows = false
-
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var headerPhoto: PhotosPickerItem?
     @State private var showLibraryPicker = false
@@ -1021,116 +1018,23 @@ struct ItemDetailView: View {
     }
 
     #if os(iOS)
-    /// The complete imported Apple Contacts card — every phone/email/address (with
-    /// labels), birthday, job, company, URLs, etc., rendered read-only from the
-    /// stored vCard. Only appears for contacts pulled in from Apple Contacts.
-    @ViewBuilder
-    private var fullContactCard: some View {
-        let allRows = item.contactVCard.isEmpty ? [] : ContactCardService.detailRows(fromVCard: item.contactVCard)
-        // One phone and one email up front; the rest fold away behind a caret.
-        // Nothing is discarded — the shortcodes and no-reply addresses are doing
-        // caller-ID work and still export back identically.
-        let split = ContactCardService.splitRows(allRows,
-                                                 pinnedPhone: item.contactPreferredPhone,
-                                                 pinnedEmail: item.contactPreferredEmail)
-        let rows = showAllContactRows ? split.shown + split.hidden : split.shown
-        if !allRows.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Full contact card")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                ForEach(rows) { row in
-                    HStack(alignment: .top, spacing: 10) {
-                        Image(systemName: row.systemImage)
-                            .font(.system(size: 15))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 22)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(row.label)
-                                .font(.system(size: 15))
-                                .foregroundStyle(.secondary)
-                            Text(row.value)
-                                .font(.system(size: 19))
-                                .textSelection(.enabled)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                }
-                if !split.hidden.isEmpty {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.2)) { showAllContactRows.toggle() }
-                    } label: {
-                        Label(showAllContactRows
-                                ? "Hide the other \(split.hidden.count)"
-                                : "Show \(split.hidden.count) more",
-                              systemImage: showAllContactRows ? "chevron.up" : "chevron.down")
-                            .font(.system(size: 17, weight: .medium))
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.tint)
-                    .padding(.top, 2)
-                }
-                Text("Imported from Apple Contacts — every field preserved, and it exports back identically.")
-                    .font(.system(size: 15))
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 2)
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.ultraThinMaterial)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .padding(.top, 4)
-        }
-    }
+    /// The complete imported Apple Contacts card, read-only from the stored vCard.
+    /// Returns the CONCRETE view type rather than `some View` for the same reason
+    /// as `contactField` — see ContactFieldRow.swift.
+    private var fullContactCard: FullContactCardView { FullContactCardView(item: item) }
     #endif
 
-    @ViewBuilder
-    private func contactField(_ label: String, text: Binding<String>, systemImage: String) -> some View {
-        // An empty field is only worth screen space while you are editing.
-        if isEditing || !text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            contactFieldBody(label, text: text, systemImage: systemImage)
-        }
-    }
-
-    private func contactFieldBody(_ label: String, text: Binding<String>, systemImage: String) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: systemImage)
-                .font(.system(size: 16))
-                .foregroundStyle(.secondary)
-                .frame(width: 22)
-            TextField(label, text: text)
-                .font(.system(size: 20))
-                .textFieldStyle(.plain)
-                #if os(iOS)
-                .textContentType(contentType(for: label))
-                .keyboardType(keyboardType(for: label))
-                .autocorrectionDisabled(label != "Address")
-                .textInputAutocapitalization(label == "Email" || label == "Website" ? .never : .words)
-                #endif
-        }
-        .padding(10)
-        .background(.ultraThinMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 10))
+    /// One field row. Returns the CONCRETE `ContactFieldRow` rather than `some
+    /// View` on purpose: an opaque return inlines the row's whole nested type into
+    /// this view's type at each of its 26 call sites, which is what pushed the
+    /// detail view past the runtime's type-decoding depth and crashed the contact
+    /// card on device. Naming the struct costs one level per call site instead.
+    /// See ContactFieldRow.swift for the backtrace this came from.
+    private func contactField(_ label: String, text: Binding<String>, systemImage: String) -> ContactFieldRow {
+        ContactFieldRow(label: label, text: text, systemImage: systemImage, isEditing: isEditing)
     }
 
     #if os(iOS)
-    private func contentType(for label: String) -> UITextContentType? {
-        switch label {
-        case "Phone": return .telephoneNumber
-        case "Email": return .emailAddress
-        case "Address": return .fullStreetAddress
-        default: return nil
-        }
-    }
-
-    private func keyboardType(for label: String) -> UIKeyboardType {
-        switch label {
-        case "Phone": return .phonePad
-        case "Email": return .emailAddress
-        default: return .default
-        }
-    }
-
     /// Build a system contact. Prefers the full imported vCard (1:1 — every field
     /// intact) so "Add to My Contacts" restores the complete card; falls back to
     /// the vault's primary fields for a hand-typed contact.
