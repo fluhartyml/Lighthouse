@@ -380,8 +380,14 @@ struct ItemListView: View {
 
     private func deleteItems(at offsets: IndexSet) {
         let items = filteredItems
+        // Gather the photo references BEFORE the records go, then sweep up any
+        // photo that just lost its last holder. A photo still used elsewhere is
+        // untouched — that is the whole point of counting (see PhotoReferences).
+        var carried: [UUID] = []
         for index in offsets {
+            carried.append(contentsOf: PhotoReferences.assetIDs(carriedBy: items[index]))
             modelContext.delete(items[index])
         }
+        PhotoReferences.deleteIfUnreferenced(carried, in: modelContext)
     }
 }

@@ -205,6 +205,11 @@ struct SidebarView: View {
         // Clear the selection first if we're deleting the open folder, so the
         // detail pane doesn't hold a reference to a deleted record.
         if selectedFolder == folder { selectedFolder = nil }
+        // The folder's own journal references plus every reference its items
+        // hold. Deleting the folder cascades the items; this sweeps up the
+        // photos none of them were sharing with anything else.
+        let carried = PhotoReferences.assetIDs(carriedBy: folder)
         modelContext.delete(folder)
+        PhotoReferences.deleteIfUnreferenced(carried, in: modelContext)
     }
 }

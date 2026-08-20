@@ -30,6 +30,10 @@ struct MediaLibraryView: View {
 
     @State private var viewerAsset: MediaAsset?
     @State private var showDeleteConfirm = false
+    /// A single photo waiting on the "this is used elsewhere" warning.
+    @State private var pendingTileDelete: MediaAsset?
+    /// The records currently pointing at `pendingTileDelete`, named for the warning.
+    @State private var pendingTileReferrers: [String] = []
 
     @State private var isDeduping = false
     @State private var showDedupeConfirm = false
@@ -78,6 +82,23 @@ struct MediaLibraryView: View {
                 Task { await runImport(items) }
             }
             .overlay { if isImporting || isExporting || isDeduping { busyOverlay } }
+            .confirmationDialog(pendingTileReferrers.isEmpty
+                                    ? "Delete this photo?"
+                                    : "Used in \(pendingTileReferrers.count) place\(pendingTileReferrers.count == 1 ? "" : "s"). Delete everywhere?",
+                                isPresented: Binding(get: { pendingTileDelete != nil },
+                                                     set: { if !$0 { pendingTileDelete = nil; pendingTileReferrers = [] } }),
+                                titleVisibility: .visible) {
+                Button("Delete Everywhere", role: .destructive) {
+                    if let asset = pendingTileDelete { modelContext.delete(asset) }
+                    pendingTileDelete = nil
+                    pendingTileReferrers = []
+                }
+                Button("Cancel", role: .cancel) { pendingTileDelete = nil; pendingTileReferrers = [] }
+            } message: {
+                Text(pendingTileReferrers.isEmpty
+                     ? "This is the only copy. It cannot be undone."
+                     : "It will disappear from: \(pendingTileReferrers.joined(separator: ", ")). This cannot be undone.")
+            }
             .confirmationDialog("Remove \(selection.count) item\(selection.count == 1 ? "" : "s") from the vault?",
                                 isPresented: $showDeleteConfirm, titleVisibility: .visible) {
                 Button("Remove from Vault", role: .destructive) { deleteSelected() }
@@ -211,7 +232,11 @@ struct MediaLibraryView: View {
         }
         addToJournalMenu(for: [asset.id])
         Button(role: .destructive) {
-            modelContext.delete(asset)
+            // Deleting here is the REAL delete — it removes the photo from every
+            // record pointing at it, so say so before it happens rather than
+            // after (Michael: delete after warning, and no trash to fall back on).
+            pendingTileReferrers = PhotoReferences.referrers(of: asset.id, in: modelContext)
+            pendingTileDelete = asset
         } label: {
             Label("Remove from Vault", systemImage: "trash")
         }
