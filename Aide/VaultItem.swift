@@ -119,6 +119,14 @@ final class VaultItem {
     var contactPreferredPhone: String = ""
     var contactPreferredEmail: String = ""
 
+    /// Which calendar this contact's appointments go to, remembered per contact
+    /// (Michael, 2026-08-19). The vet's appointments land in his Vet calendar,
+    /// the doctor's in the doctor calendar — set once, then automatic, rather
+    /// than a picker he faces every single time. Same idea as Camera's Preserve
+    /// Settings, except remembered per contact instead of one global last-used.
+    /// Empty = use Lighthouse's own calendar. Defaulted for CloudKit.
+    var preferredCalendarID: String = ""
+
     /// The name this contact files and sorts under, honouring `isBusinessContact`.
     /// Falls back through the other name and then `title`, so a card is never
     /// nameless however it was created.

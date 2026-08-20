@@ -32,19 +32,55 @@ enum EventKitService {
     /// is written into the event notes. Returns false if access is denied or the
     /// save fails.
     @discardableResult
+    /// Every calendar Lighthouse can write to, so the user can send an entry to
+    /// one of their own rather than a single app-owned bucket. Michael already
+    /// organises by calendar — doctor visits, transportation, vet, house
+    /// maintenance — and flattening that into one "Lighthouse" calendar would
+    /// break a system he built himself.
+    static func writableCalendars() async -> [EKCalendar] {
+        guard await requestCalendar() else { return [] }
+        return store.calendars(for: .event)
+            .filter { $0.allowsContentModifications }
+            .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+    }
+
+    /// Find — or create — Lighthouse's own calendar. The default target, so the
+    /// app works with zero setup; overriding is what makes it fit his system.
+    /// Keeping the app's own entries together also means they can all be found,
+    /// or removed, in one move later.
+    static func lighthouseCalendar() -> EKCalendar? {
+        if let existing = store.calendars(for: .event).first(where: { $0.title == "Lighthouse" }) {
+            return existing
+        }
+        guard let source = store.defaultCalendarForNewEvents?.source
+                ?? store.sources.first(where: { $0.sourceType == .calDAV })
+                ?? store.sources.first(where: { $0.sourceType == .local }) else { return nil }
+        let cal = EKCalendar(for: .event, eventStore: store)
+        cal.title = "Lighthouse"
+        cal.source = source
+        try? store.saveCalendar(cal, commit: true)
+        return cal
+    }
+
     static func addEvent(title: String,
                          date: Date,
                          durationMinutes: Int = 60,
                          notes: String = "",
                          location: String = "",
                          prep: String = "",
-                         annualRecurring: Bool = false) async -> Bool {
+                         annualRecurring: Bool = false,
+                         calendarIdentifier: String? = nil) async -> Bool {
         guard await requestCalendar() else { return false }
         let event = EKEvent(eventStore: store)
         event.title = title.isEmpty ? "Appointment" : title
         event.startDate = date
         event.endDate = date.addingTimeInterval(TimeInterval(durationMinutes * 60))
-        event.calendar = store.defaultCalendarForNewEvents
+        // A pinned calendar wins; otherwise Lighthouse's own; otherwise the
+        // system default. Never silently scatters entries into a personal
+        // calendar the user did not choose.
+        event.calendar = calendarIdentifier.flatMap { store.calendar(withIdentifier: $0) }
+            ?? lighthouseCalendar()
+            ?? store.defaultCalendarForNewEvents
 
         var noteParts: [String] = []
         if !prep.isEmpty { noteParts.append("Prep: \(prep)") }

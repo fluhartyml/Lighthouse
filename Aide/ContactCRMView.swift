@@ -13,6 +13,7 @@
 
 import SwiftUI
 import SwiftData
+import EventKit
 
 struct ContactCRMView: View {
     @Bindable var item: VaultItem
@@ -23,6 +24,8 @@ struct ContactCRMView: View {
     @State private var dateSheet: SignificantDateSheetMode?
     @State private var dateStatus: String?
     @State private var followUpStatus: String?
+    /// Calendars this device can write to, loaded once when the block appears.
+    @State private var availableCalendars: [EKCalendar] = []
 
     /// The app-wide quick-interaction tags (editable in Settings), read from the
     /// CloudKit-synced marker so they persist across reinstall and devices.
@@ -33,6 +36,11 @@ struct ContactCRMView: View {
             followUpBlock
             interactionBlock
             datesBlock
+        }
+        .task {
+            if availableCalendars.isEmpty {
+                availableCalendars = await EventKitService.writableCalendars()
+            }
         }
     }
 
@@ -273,6 +281,7 @@ struct ContactCRMView: View {
                 }
                 .buttonStyle(.plain)
             }
+            calendarChoice
             if item.significantDates.isEmpty {
                 Text("No dates yet.").font(.system(size: 16)).foregroundStyle(.secondary)
             } else {
@@ -358,12 +367,49 @@ struct ContactCRMView: View {
 
     private func addDateToCalendar(_ d: SignificantDate) async {
         // Only real data — the user's label and the contact name, joined if present.
-        let title = [d.label.trimmingCharacters(in: .whitespaces), item.title]
+        let title = [d.label.trimmingCharacters(in: .whitespaces), item.filingName]
             .filter { !$0.isEmpty }.joined(separator: " — ")
-        let ok = await EventKitService.addEvent(
-            title: title, date: d.date, durationMinutes: 0,
-            annualRecurring: d.recurring)
-        dateStatus = ok ? "Added \"\(title)\" to Calendar." : "Couldn't add — check Calendar access in Settings."
+
+        // Route by KIND, which is the whole point of typing the entry: an
+        // appointment occupies time and belongs in Calendar; a recurring "due"
+        // is a task to do and belongs in Reminders. The user picks the kind once
+        // at creation and never thinks about routing again.
+        if d.kind.isTask {
+            let ok = await EventKitService.addReminder(
+                title: title, due: d.date, notes: d.note, listName: "Lighthouse")
+            dateStatus = ok
+                ? "Added \"\(title)\" to Reminders."
+                : "Couldn't add — check Reminders access in Settings."
+        } else {
+            let ok = await EventKitService.addEvent(
+                title: title, date: d.date, durationMinutes: 0, notes: d.note,
+                annualRecurring: d.recurring,
+                // Remembered per contact: the vet's dates land in his Vet
+                // calendar, the doctor's in the doctor calendar.
+                calendarIdentifier: item.preferredCalendarID.isEmpty ? nil : item.preferredCalendarID)
+            dateStatus = ok
+                ? "Added \"\(title)\" to Calendar."
+                : "Couldn't add — check Calendar access in Settings."
+        }
+    }
+
+    /// Per-contact calendar picker — shown with the dates block so the choice
+    /// sits next to the thing it governs. Set once, then every appointment for
+    /// this contact goes to the same place without being asked again.
+    @ViewBuilder
+    private var calendarChoice: some View {
+        if !availableCalendars.isEmpty {
+            Picker("Calendar", selection: Binding(
+                get: { item.preferredCalendarID },
+                set: { item.preferredCalendarID = $0 }
+            )) {
+                Text("Lighthouse").tag("")
+                ForEach(availableCalendars, id: \.calendarIdentifier) { cal in
+                    Text(cal.title).tag(cal.calendarIdentifier)
+                }
+            }
+            .font(.system(size: 17))
+        }
     }
 }
 
