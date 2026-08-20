@@ -22,6 +22,7 @@ struct ContactCRMView: View {
     @State private var interactionSheet: InteractionSheetMode?
     @State private var dateSheet: SignificantDateSheetMode?
     @State private var dateStatus: String?
+    @State private var followUpStatus: String?
 
     /// The app-wide quick-interaction tags (editable in Settings), read from the
     /// CloudKit-synced marker so they persist across reinstall and devices.
@@ -44,17 +45,64 @@ struct ContactCRMView: View {
                 .foregroundStyle(.secondary)
             Toggle("Remind me to reach out", isOn: $item.followUpEnabled)
                 .font(.system(size: 18))
+                // Turning it on now creates a real reminder. Michael found the
+                // bug the honest way: "i dont recall anything notifying me."
+                // He was right -- this drew a bell inside the app and scheduled
+                // nothing at all, so you only learned you were overdue if you
+                // opened Lighthouse and went looking. A reminder you have to go
+                // looking for is not a reminder, and the person this app is for
+                // is exactly the person who will not go looking.
+                .onChange(of: item.followUpEnabled) { _, on in
+                    if on { Task { await scheduleFollowUpReminder() } }
+                }
             if item.followUpEnabled {
                 Stepper("Every \(item.followUpIntervalDays) days",
                         value: $item.followUpIntervalDays, in: 1...365)
                     .font(.system(size: 18))
+                    .onChange(of: item.followUpIntervalDays) { _, _ in
+                        Task { await scheduleFollowUpReminder() }
+                    }
                 if item.isFollowUpOverdue {
                     Label(overdueText, systemImage: "bell.badge")
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(.orange)
                 }
+                if let followUpStatus {
+                    Text(followUpStatus)
+                        .font(.system(size: 15))
+                        .foregroundStyle(.secondary)
+                }
+                Button {
+                    Task { await scheduleFollowUpReminder() }
+                } label: {
+                    Label("Send to Reminders now", systemImage: "checklist")
+                        .font(.system(size: 17))
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
             }
         }
+    }
+
+    /// Put the reach-out nudge into Apple Reminders, due when the interval is up.
+    ///
+    /// Reminders rather than a local notification (Michael's call): a notification
+    /// fires once and vanishes, whereas a reminder ALSO sits in his Reminders list
+    /// until he ticks it off. It survives the actual failure mode, which was never
+    /// noticing in the first place.
+    private func scheduleFollowUpReminder() async {
+        guard item.followUpEnabled else { return }
+        let base = item.lastInteractionDate ?? Date()
+        let due = Calendar.current.date(byAdding: .day, value: item.followUpIntervalDays, to: base) ?? Date()
+        let who = item.filingName.isEmpty ? "this contact" : item.filingName
+        let ok = await EventKitService.addReminder(
+            title: "Reach out to \(who)",
+            due: due,
+            notes: "Every \(item.followUpIntervalDays) days — set in Lighthouse.",
+            listName: "Lighthouse")
+        followUpStatus = ok
+            ? "Reminder set for \(due.formatted(date: .abbreviated, time: .omitted))."
+            : "Couldn't add it to Reminders — check Lighthouse's Reminders access in Settings."
     }
 
     private var overdueText: String {
