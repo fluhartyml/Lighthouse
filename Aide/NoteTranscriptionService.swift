@@ -50,8 +50,26 @@ enum NoteTranscriptionService {
     /// later feature needs them (speaker labelling is NOT done here — Apple does
     /// no diarization, and the FluidAudio package that does is a separate
     /// dependency Michael has not added to this project).
+    /// One recognised piece of speech with the moment it was said — the timings
+    /// are what let a speaker be attached to it later.
+    struct Token: Sendable {
+        let text: String
+        let start: Double
+        let end: Double
+    }
+
     @MainActor
     static func transcribe(fileAt url: URL) async throws -> String {
+        tokensToText(try await timedTokens(fileAt: url))
+    }
+
+    /// Flatten tokens back to plain text.
+    static func tokensToText(_ tokens: [Token]) -> String {
+        tokens.map(\.text).joined().trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    @MainActor
+    static func timedTokens(fileAt url: URL) async throws -> [Token] {
         let locale = Locale(identifier: "en-US")
         let transcriber = SpeechTranscriber(locale: locale,
                                             transcriptionOptions: [],
@@ -90,8 +108,76 @@ enum NoteTranscriptionService {
         _ = try await analyzer.analyzeSequence(from: file)
         try await analyzer.finalizeAndFinishThroughEndOfInput()
 
-        let text = try await collector.value
-        return String(text.characters).trimmingCharacters(in: .whitespacesAndNewlines)
+        let finalText = try await collector.value
+
+        // Break the finalized AttributedString into timed tokens. Each run carries
+        // its own audioTimeRange, which is what makes speaker attribution possible.
+        var tokens: [Token] = []
+        for run in finalText.runs {
+            let piece = String(finalText[run.range].characters)
+            guard let range = run.audioTimeRange else { continue }
+            let start = range.start.seconds
+            let end = range.end.seconds
+            guard start.isFinite, end.isFinite else { continue }
+            tokens.append(Token(text: piece, start: start, end: end))
+        }
+        return tokens
+    }
+
+    /// Lay a transcript out by speaker, using the diarizer's spans.
+    ///
+    /// Labels are "Speaker 1", "Speaker 2" … in order of first appearance, and they
+    /// are DELIBERATELY generic: the app is guessing, and a guess should not put a
+    /// name on someone. Michael renames them afterwards, which is the whole reason
+    /// an over-split is an annoyance rather than a failure.
+    static func layOut(tokens: [Token], spans: [SpeakerSpan], names: [String: String]) -> String {
+        layOutDetectingSpeakers(tokens: tokens, spans: spans, names: names).text
+    }
+
+    /// The same layout, also reporting which generic labels it used, so a rename
+    /// screen can list them without re-running the diarizer.
+    static func layOutDetectingSpeakers(tokens: [Token],
+                                        spans: [SpeakerSpan],
+                                        names: [String: String]) -> (text: String, speakers: [String]) {
+        guard !tokens.isEmpty else { return ("", []) }
+        var labelFor: [String: String] = [:]
+        var next = 1
+        func label(_ id: String) -> String {
+            if let existing = labelFor[id] { return existing }
+            let generic = "Speaker \(next)"
+            next += 1
+            labelFor[id] = generic
+            return generic
+        }
+        func speaker(at t: Double) -> String? {
+            spans.first { t >= $0.start && t <= $0.end }?.speaker
+        }
+
+        var lines: [String] = []
+        var current: String?
+        var buffer = ""
+        for token in tokens {
+            let mid = (token.start + token.end) / 2
+            let raw = spans.isEmpty ? "Speaker 1" : (speaker(at: mid).map(label) ?? "Speaker ?")
+            let shown = names[raw] ?? raw
+            if shown != current {
+                if let c = current, !buffer.trimmingCharacters(in: .whitespaces).isEmpty {
+                    lines.append("\(c): \(buffer.trimmingCharacters(in: .whitespaces))")
+                }
+                current = shown
+                buffer = token.text
+            } else {
+                buffer += token.text
+            }
+        }
+        if let c = current, !buffer.trimmingCharacters(in: .whitespaces).isEmpty {
+            lines.append("\(c): \(buffer.trimmingCharacters(in: .whitespaces))")
+        }
+        // In order of first appearance, which is the order they read in.
+        let used = labelFor.values.sorted { a, b in
+            (Int(a.dropFirst(8)) ?? 0) < (Int(b.dropFirst(8)) ?? 0)
+        }
+        return (lines.joined(separator: "\n\n"), used.isEmpty ? ["Speaker 1"] : used)
     }
 }
 #endif

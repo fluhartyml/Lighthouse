@@ -40,6 +40,10 @@ struct NoteRecorderView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var recorder = NoteAudioRecorder()
     @State private var isTranscribing = false
+    /// How many voices to expect. THE knob that stops the over-split Michael saw in
+    /// the spike, and it belongs on this screen rather than in a config file
+    /// because he is the one who knows how many people are in the room.
+    @State private var expectedSpeakers = 2
 
     var body: some View {
         NavigationStack {
@@ -47,6 +51,7 @@ struct NoteRecorderView: View {
                 indicator
                 meter
                 sensitivity
+                speakerCount
                 Spacer()
                 recordButton
                 if let error = recorder.errorMessage {
@@ -118,6 +123,22 @@ struct NoteRecorderView: View {
         }
     }
 
+    private var speakerCount: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("People talking")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.secondary)
+            Stepper(value: $expectedSpeakers, in: 1...8) {
+                Text(expectedSpeakers == 1 ? "Just me" : "\(expectedSpeakers) people")
+                    .font(.system(size: 18))
+            }
+            Text("Used to tell voices apart in the transcript. You can rename or correct the speakers afterwards.")
+                .font(.system(size: 14))
+                .foregroundStyle(.secondary)
+        }
+        .disabled(recorder.isSessionActive)
+    }
+
     private var recordButton: some View {
         Button(action: toggle) {
             ZStack {
@@ -159,9 +180,27 @@ struct NoteRecorderView: View {
         Task {
             defer { isTranscribing = false }
             do {
-                let text = try await NoteTranscriptionService.transcribe(fileAt: url)
-                note.transcript = text
-                if note.body.isEmpty { note.body = text }
+                let tokens = try await NoteTranscriptionService.timedTokens(fileAt: url)
+
+                // WHO said it, not just what. Diarization is attempted, and a
+                // failure here does NOT lose the transcript — the words fall back
+                // to a single unattributed speaker, because words without speakers
+                // still beat no words. Same ordering rule as the audio itself.
+                var spans: [SpeakerSpan] = []
+                #if canImport(FluidAudio)
+                do {
+                    spans = try await NoteDiarizationService.diarize(fileAt: url,
+                                                                     expectedSpeakers: expectedSpeakers)
+                } catch {
+                    note.transcriptError = "Speakers could not be separated: \(error.localizedDescription)"
+                }
+                #endif
+
+                let laid = NoteTranscriptionService.layOutDetectingSpeakers(
+                    tokens: tokens, spans: spans, names: note.speakerNames)
+                note.transcript = laid.text
+                note.detectedSpeakers = laid.speakers
+                if note.body.isEmpty { note.body = laid.text }
                 note.dateModified = Date()
             } catch {
                 note.transcriptError = error.localizedDescription

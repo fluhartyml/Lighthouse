@@ -33,6 +33,8 @@ struct RecordNotesSection: View {
 
     @Environment(\.modelContext) private var modelContext
     @Query private var allNotes: [Note]
+    /// The note whose speakers are being renamed.
+    @State private var renamingSpeakersOn: Note?
 
     /// The notes this record points at, in order.
     private var notes: [Note] { item.notes(resolvedFrom: allNotes) }
@@ -74,6 +76,14 @@ struct RecordNotesSection: View {
             // fine and Michael had no way to tell.
             ForEach(notes.filter(\.hasAudio)) { note in
                 NoteAudioBadge(note: note)
+                if !note.detectedSpeakers.isEmpty {
+                    Button { renamingSpeakersOn = note } label: {
+                        Label("Rename speakers", systemImage: "person.wave.2")
+                            .font(.system(size: 16, weight: .medium))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.tint)
+                }
             }
 
             // Only from the SECOND note onward does this look like a list.
@@ -94,6 +104,9 @@ struct RecordNotesSection: View {
         // Migrates this record's legacy note string the first time it is read.
         // Nothing to re-type, no bulk pass, and it runs once.
         .onAppear { item.adoptNoteReferences(in: modelContext) }
+        .sheet(item: $renamingSpeakersOn) { note in
+            SpeakerNamesView(note: note)
+        }
     }
 
     private func remove(_ note: Note) {

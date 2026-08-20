@@ -73,6 +73,46 @@ final class Note: Identifiable {
     /// Michael his doctor's visit transcript on 17 August.
     var transcriptError: String = ""
 
+    /// What the user has renamed each detected speaker to, e.g. "Speaker 1" →
+    /// "Dr. Burns". JSON, CloudKit-safe.
+    ///
+    /// THIS IS WHY AN OVER-SPLIT IS SURVIVABLE. Michael, 2026-08-20: "the third
+    /// person split was an annoyance that could have easily been corrected by the
+    /// user, not a disqualifier for at least trying." Because the labels are his to
+    /// change, the diarizer is allowed to be imperfect — it proposes, he decides,
+    /// which is the same arrangement as everywhere else in this app.
+    var speakerNamesJSON: String = ""
+
+    var speakerNames: [String: String] {
+        get {
+            guard let data = speakerNamesJSON.data(using: .utf8),
+                  let map = try? JSONDecoder().decode([String: String].self, from: data)
+            else { return [:] }
+            return map
+        }
+        set {
+            speakerNamesJSON = (try? JSONEncoder().encode(newValue))
+                .flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        }
+    }
+
+    /// The generic labels the transcript actually used, in order, so the rename
+    /// screen can list them without re-running anything.
+    var detectedSpeakersJSON: String = ""
+
+    var detectedSpeakers: [String] {
+        get {
+            guard let data = detectedSpeakersJSON.data(using: .utf8),
+                  let arr = try? JSONDecoder().decode([String].self, from: data)
+            else { return [] }
+            return arr
+        }
+        set {
+            detectedSpeakersJSON = (try? JSONEncoder().encode(newValue))
+                .flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        }
+    }
+
     var hasAudio: Bool { !audioFileName.isEmpty }
 
     /// What the note is displayed as when it has no title of its own: its first

@@ -6,6 +6,10 @@
 	objectVersion = 110;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		C0211936303762C1004A8D63 /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = C0211935303762C1004A8D63 /* FluidAudio */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		C00AC9C92FEEF7650091AECA /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -65,6 +69,7 @@
 		C00AC9B42FEEF7640091AECA /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			files = (
+				C0211936303762C1004A8D63 /* FluidAudio in Frameworks */,
 			);
 		};
 		C00AC9C52FEEF7650091AECA /* Frameworks */ = {
@@ -123,6 +128,9 @@
 				C00AC9B92FEEF7640091AECA /* Aide */,
 			);
 			name = Aide;
+			packageProductDependencies = (
+				C0211935303762C1004A8D63 /* FluidAudio */,
+			);
 			productName = Aide;
 			productReference = C00AC9B72FEEF7640091AECA /* Aide.app */;
 			productType = "com.apple.product-type.application";
@@ -201,6 +209,9 @@
 			);
 			mainGroup = C00AC9AE2FEEF7640091AECA;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				C0211934303762C1004A8D63 /* XCRemoteSwiftPackageReference "FluidAudio" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = C00AC9B82FEEF7640091AECA /* Products */;
 			projectDirPath = "";
@@ -637,6 +648,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		C0211934303762C1004A8D63 /* XCRemoteSwiftPackageReference "FluidAudio" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/FluidInference/FluidAudio.git";
+			requirement = {
+				branch = main;
+				kind = branch;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		C0211935303762C1004A8D63 /* FluidAudio */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0211934303762C1004A8D63 /* XCRemoteSwiftPackageReference "FluidAudio" */;
+			productName = FluidAudio;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = C00AC9AF2FEEF7640091AECA /* Project object */;
 	validationLevel = 1;
