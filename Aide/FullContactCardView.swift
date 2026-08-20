@@ -38,7 +38,7 @@ struct FullContactCardView: View {
         if !allRows.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Full contact card")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(.secondary)
                 ForEach(rows) { row in
                     ContactDetailRowView(row: row)
@@ -52,14 +52,14 @@ struct FullContactCardView: View {
                                 ? "Hide the other \(split.hidden.count)"
                                 : "Show \(split.hidden.count) more",
                               systemImage: showAllRows ? "chevron.up" : "chevron.down")
-                            .font(.system(size: 17, weight: .medium))
+                            .font(.system(size: 18, weight: .medium))
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(.tint)
                     .padding(.top, 2)
                 }
                 Text("Imported from Apple Contacts — every field preserved, and it exports back identically.")
-                    .font(.system(size: 15))
+                    .font(.system(size: 18))
                     .foregroundStyle(.secondary)
                     .padding(.top, 2)
             }
@@ -120,7 +120,7 @@ private struct ContactDetailRowView: View {
                 .frame(width: 22)
             VStack(alignment: .leading, spacing: 1) {
                 Text(row.label)
-                    .font(.system(size: 15))
+                    .font(.system(size: 18))
                     .foregroundStyle(.secondary)
                 Text(row.value)
                     .font(.system(size: 19))

@@ -87,7 +87,7 @@ struct AllDatesView: View {
     private func row(_ e: Entry) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Label(e.date.kind.displayName, systemImage: e.date.kind.iconName)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(.secondary)
             if !e.date.label.isEmpty {
                 Text(e.date.label).font(.system(size: 18, weight: .semibold))
@@ -96,18 +96,18 @@ struct AllDatesView: View {
                 Text(e.date.date, format: .dateTime.month(.abbreviated).day().year().hour().minute())
                 if e.date.recurring { Text("· yearly") }
             }
-            .font(.system(size: 16))
+            .font(.system(size: 18))
             // Whose date this is — the thing you cannot see when they are scattered
             // across contact cards one at a time.
             Text(e.folder.isEmpty ? e.who : "\(e.who) · \(e.folder)")
-                .font(.system(size: 15))
+                .font(.system(size: 18))
                 .foregroundStyle(.secondary)
             if !e.date.note.isEmpty {
-                Text(e.date.note).font(.system(size: 16)).lineLimit(2)
+                Text(e.date.note).font(.system(size: 18)).lineLimit(2)
             }
             if let reminder = e.date.reminderDescription {
                 Label(reminder, systemImage: "bell.fill")
-                    .font(.system(size: 14))
+                    .font(.system(size: 18))
                     .foregroundStyle(.blue)
             }
         }

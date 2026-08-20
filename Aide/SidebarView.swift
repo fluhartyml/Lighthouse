@@ -85,7 +85,7 @@ struct SidebarView: View {
                             .foregroundStyle(vaultLock.isUnlocked ? Color.secondary : Color.blue)
                             .accessibilityLabel(vaultLock.isUnlocked ? "Unlocked" : "Locked")
                         Text("\(folderCount(folder))")
-                            .font(.system(size: 16))
+                            .font(.system(size: 18))
                             .foregroundStyle(.secondary)
                     }
                 } icon: {

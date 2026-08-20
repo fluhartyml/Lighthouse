@@ -103,7 +103,7 @@ struct DuplicateReviewView: View {
                             ForEach(pairs) { pair in row(pair) }
                         } footer: {
                             Text("Combining adds everything from one card to the other — notes, logged interactions, dates and attachments — then removes the duplicate. Nothing is discarded.")
-                                .font(.system(size: 15))
+                                .font(.system(size: 18))
                         }
                     }
                 }
@@ -120,7 +120,7 @@ struct DuplicateReviewView: View {
     private func row(_ pair: Pair) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(pair.reason)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(.secondary)
             card(pair.keep, tag: "Keep this one")
             card(pair.other, tag: "Remove, after copying everything over")
@@ -132,20 +132,20 @@ struct DuplicateReviewView: View {
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
             }
-            .font(.system(size: 17))
+            .font(.system(size: 18))
         }
         .padding(.vertical, 6)
     }
 
     private func card(_ item: VaultItem, tag: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(tag).font(.system(size: 14)).foregroundStyle(.tertiary)
+            Text(tag).font(.system(size: 18)).foregroundStyle(.tertiary)
             Text(item.filingName.isEmpty ? "Untitled" : item.filingName)
                 .font(.system(size: 18, weight: .semibold))
             if !item.secondaryName.isEmpty {
-                Text(item.secondaryName).font(.system(size: 15)).foregroundStyle(.secondary)
+                Text(item.secondaryName).font(.system(size: 18)).foregroundStyle(.secondary)
             }
-            Text(summary(item)).font(.system(size: 15)).foregroundStyle(.secondary)
+            Text(summary(item)).font(.system(size: 18)).foregroundStyle(.secondary)
         }
     }
 

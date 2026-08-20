@@ -49,10 +49,10 @@ struct AddFolderView: View {
                         .font(.system(size: 18))
                     } header: {
                         Text("Template")
-                            .font(.system(size: 16))
+                            .font(.system(size: 18))
                     } footer: {
                         Text("Chooses the entry sheet this folder uses. Custom / Notes is the flexible catch-all.")
-                            .font(.system(size: 13))
+                            .font(.system(size: 18))
                     }
                 }
 
@@ -61,7 +61,7 @@ struct AddFolderView: View {
                         .font(.system(size: 18))
                 } header: {
                     Text("Name")
-                        .font(.system(size: 16))
+                        .font(.system(size: 18))
                 }
 
                 Section {
@@ -86,7 +86,7 @@ struct AddFolderView: View {
                     }
                 } header: {
                     Text("Icon")
-                        .font(.system(size: 16))
+                        .font(.system(size: 18))
                 }
             }
             #if os(macOS)

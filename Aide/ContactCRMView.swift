@@ -122,19 +122,19 @@ struct ContactCRMView: View {
                     }
                 if item.isFollowUpOverdue {
                     Label(overdueText, systemImage: "bell.badge")
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(.orange)
                 }
                 if let followUpStatus {
                     Text(followUpStatus)
-                        .font(.system(size: 15))
+                        .font(.system(size: 18))
                         .foregroundStyle(.secondary)
                 }
                 Button {
                     Task { await scheduleFollowUpReminder() }
                 } label: {
                     Label("Send to Reminders now", systemImage: "checklist")
-                        .font(.system(size: 17))
+                        .font(.system(size: 18))
                 }
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
@@ -181,7 +181,7 @@ struct ContactCRMView: View {
                     .foregroundStyle(.secondary)
                 Spacer()
                 Button { interactionSheet = .add } label: {
-                    Label("Log", systemImage: "plus.circle.fill").font(.system(size: 17, weight: .semibold))
+                    Label("Log", systemImage: "plus.circle.fill").font(.system(size: 18, weight: .semibold))
                 }
                 .buttonStyle(.plain)
             }
@@ -194,10 +194,10 @@ struct ContactCRMView: View {
                 }
             }
             if item.interactions.isEmpty {
-                Text("No interactions logged yet.").font(.system(size: 16)).foregroundStyle(.secondary)
+                Text("No interactions logged yet.").font(.system(size: 18)).foregroundStyle(.secondary)
             } else {
                 Text("Tap a quick button to log now · long-press an entry to add a note or fix the date")
-                    .font(.system(size: 15)).foregroundStyle(.tertiary)
+                    .font(.system(size: 18)).foregroundStyle(.tertiary)
                 ForEach(item.interactions) { entry in
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: icon(for: entry)).foregroundStyle(.blue)
@@ -205,10 +205,10 @@ struct ContactCRMView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(label(for: entry)).font(.system(size: 17, weight: .semibold))
                             if !entry.note.isEmpty {
-                                Text(entry.note).font(.system(size: 17))
+                                Text(entry.note).font(.system(size: 18))
                             }
                             Text(entry.date, format: .dateTime.month(.abbreviated).day().year().hour().minute())
-                                .font(.system(size: 16)).foregroundStyle(.secondary)
+                                .font(.system(size: 18)).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Button(role: .destructive) {
@@ -286,7 +286,7 @@ struct ContactCRMView: View {
         Button {
             item.addInteraction(Interaction(type: tag.typeKey))
         } label: {
-            Label(tag.label, systemImage: tag.iconName).font(.system(size: 16, weight: .medium))
+            Label(tag.label, systemImage: tag.iconName).font(.system(size: 18, weight: .medium))
         }
         .buttonStyle(.bordered)
         .buttonBorderShape(.capsule)
@@ -327,16 +327,16 @@ struct ContactCRMView: View {
                     .foregroundStyle(.secondary)
                 Spacer()
                 Button { dateSheet = .add } label: {
-                    Label("Add", systemImage: "plus.circle.fill").font(.system(size: 17, weight: .semibold))
+                    Label("Add", systemImage: "plus.circle.fill").font(.system(size: 18, weight: .semibold))
                 }
                 .buttonStyle(.plain)
             }
             calendarChoice
             if item.significantDates.isEmpty {
-                Text("No dates yet.").font(.system(size: 16)).foregroundStyle(.secondary)
+                Text("No dates yet.").font(.system(size: 18)).foregroundStyle(.secondary)
             } else {
                 Text("Long-press an entry to edit or delete it")
-                    .font(.system(size: 15)).foregroundStyle(.tertiary)
+                    .font(.system(size: 18)).foregroundStyle(.tertiary)
                 ForEach(item.significantDates) { d in
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
@@ -344,26 +344,26 @@ struct ContactCRMView: View {
                             // "due" are different animals and must be tellable
                             // apart at a glance (Michael, 2026-08-19).
                             Label(d.kind.displayName, systemImage: d.kind.iconName)
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(.system(size: 18, weight: .semibold))
                                 .foregroundStyle(.secondary)
                             if !d.label.isEmpty {
-                                Text(d.label).font(.system(size: 17, weight: .semibold))
+                                Text(d.label).font(.system(size: 18, weight: .semibold))
                             }
                             Text(d.date, format: .dateTime.month(.abbreviated).day().year().hour().minute())
-                                .font(.system(size: 16)).foregroundStyle(.secondary)
-                            + Text(d.recurring ? " · yearly" : "").font(.system(size: 16)).foregroundStyle(.secondary)
+                                .font(.system(size: 18)).foregroundStyle(.secondary)
+                            + Text(d.recurring ? " · yearly" : "").font(.system(size: 18)).foregroundStyle(.secondary)
                             if !d.note.isEmpty {
-                                Text(d.note).font(.system(size: 16))
+                                Text(d.note).font(.system(size: 18))
                             }
                             if d.kind == .appointment, d.effectiveAttendance != .unknown {
                                 Label(d.effectiveAttendance.displayName,
                                       systemImage: d.effectiveAttendance.iconName)
-                                    .font(.system(size: 15, weight: .medium))
+                                    .font(.system(size: 18, weight: .medium))
                                     .foregroundStyle(d.effectiveAttendance == .attended ? .green : .secondary)
                             }
                             if let reminder = d.reminderDescription {
                                 Label(reminder, systemImage: "bell.fill")
-                                    .font(.system(size: 15)).foregroundStyle(.blue)
+                                    .font(.system(size: 18)).foregroundStyle(.blue)
                             }
                         }
                         Spacer()
@@ -395,7 +395,7 @@ struct ContactCRMView: View {
                 }
             }
             if let dateStatus {
-                Text(dateStatus).font(.system(size: 16)).foregroundStyle(.secondary)
+                Text(dateStatus).font(.system(size: 18)).foregroundStyle(.secondary)
             }
         }
         .sheet(item: $dateSheet) { mode in
@@ -473,7 +473,7 @@ struct ContactCRMView: View {
                     Text(cal.title).tag(cal.calendarIdentifier)
                 }
             }
-            .font(.system(size: 17))
+            .font(.system(size: 18))
         }
     }
 }

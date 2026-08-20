@@ -36,7 +36,7 @@ struct SpeakerNamesView: View {
                     ForEach(note.detectedSpeakers, id: \.self) { generic in
                         HStack(spacing: 12) {
                             Text(generic)
-                                .font(.system(size: 16))
+                                .font(.system(size: 18))
                                 .foregroundStyle(.secondary)
                                 .frame(width: 96, alignment: .leading)
                             TextField("Name", text: Binding(
@@ -47,10 +47,10 @@ struct SpeakerNamesView: View {
                         }
                     }
                 } header: {
-                    Text("Who was speaking").font(.system(size: 16))
+                    Text("Who was speaking").font(.system(size: 18))
                 } footer: {
                     Text("If one person was split into two voices, give both the same name and they will read as one person.")
-                        .font(.system(size: 14))
+                        .font(.system(size: 18))
                 }
             }
             #if os(macOS)

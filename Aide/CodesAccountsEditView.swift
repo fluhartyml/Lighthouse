@@ -46,7 +46,7 @@ struct CodesAccountsEditView: View {
                 Section {
                     field("Account name", $service)
                 } header: {
-                    Text("Account").font(.system(size: 16))
+                    Text("Account").font(.system(size: 18))
                 }
 
                 Section {
@@ -54,10 +54,10 @@ struct CodesAccountsEditView: View {
                     field("Password", $password)
                     field("Website URL", $website)
                 } header: {
-                    Text("Credentials").font(.system(size: 16))
+                    Text("Credentials").font(.system(size: 18))
                 } footer: {
                     Text("Shown in plain text — the vault itself is the lock (Face ID + auto-lock).")
-                        .font(.system(size: 13))
+                        .font(.system(size: 18))
                 }
 
                 Section {
@@ -65,10 +65,10 @@ struct CodesAccountsEditView: View {
                         .font(.system(size: 18))
                         .frame(minHeight: 100)
                 } header: {
-                    Text("Notes / 2FA").font(.system(size: 16))
+                    Text("Notes / 2FA").font(.system(size: 18))
                 } footer: {
                     Text("Paste backup / recovery codes or 2FA details here.")
-                        .font(.system(size: 13))
+                        .font(.system(size: 18))
                 }
 
                 Section {
@@ -76,10 +76,10 @@ struct CodesAccountsEditView: View {
                     fillFromImageButton
                     captureButtons
                 } header: {
-                    Text("Photo").font(.system(size: 16))
+                    Text("Photo").font(.system(size: 18))
                 } footer: {
                     Text("\"Fill from image\" scans a screenshot or label and fills any empty fields with on-device text recognition.")
-                        .font(.system(size: 13))
+                        .font(.system(size: 18))
                 }
             }
             #if os(macOS)

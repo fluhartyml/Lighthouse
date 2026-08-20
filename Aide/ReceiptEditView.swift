@@ -80,22 +80,22 @@ struct ReceiptEditView: View {
                     field("Store / merchant", $store)
                     field("Address", $address)
                     field("Phone", $phone)
-                    DatePicker("Date & time", selection: $date).font(.system(size: 17))
+                    DatePicker("Date & time", selection: $date).font(.system(size: 18))
                 } header: {
-                    Text("Receipt").font(.system(size: 16))
+                    Text("Receipt").font(.system(size: 18))
                 }
 
                 Section {
                     if !attachedImages.isEmpty { imageArea }
                     fillFromImageButton
                 } header: {
-                    Text("Receipt photo").font(.system(size: 16))
+                    Text("Receipt photo").font(.system(size: 18))
                 } footer: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\"Fill from scan\" reads the receipt and fills the address, line items, and totals. Add the store name yourself — it's usually a logo.")
-                            .font(.system(size: 13))
+                            .font(.system(size: 18))
                         if let fillStatus {
-                            Text(fillStatus).font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
+                            Text(fillStatus).font(.system(size: 18, weight: .semibold)).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -103,10 +103,10 @@ struct ReceiptEditView: View {
                 Section {
                     ForEach($lineItems) { $item in
                         HStack {
-                            TextField("Item", text: $item.name).font(.system(size: 17))
+                            TextField("Item", text: $item.name).font(.system(size: 18))
                             Spacer()
                             TextField("Price", text: $item.price)
-                                .font(.system(size: 17))
+                                .font(.system(size: 18))
                                 .multilineTextAlignment(.trailing)
                                 .frame(width: 90)
                         }
@@ -118,10 +118,10 @@ struct ReceiptEditView: View {
                         Label("Add item", systemImage: "plus.circle")
                     }
                 } header: {
-                    Text("Line items").font(.system(size: 16))
+                    Text("Line items").font(.system(size: 18))
                 } footer: {
                     Text("Each item mirrors 1:1 into the shopping list.")
-                        .font(.system(size: 13))
+                        .font(.system(size: 18))
                 }
 
                 Section {
@@ -129,33 +129,33 @@ struct ReceiptEditView: View {
                     labeledField("Tax", $tax)
                     labeledField("Total", $total)
                 } header: {
-                    Text("Totals").font(.system(size: 16))
+                    Text("Totals").font(.system(size: 18))
                 }
 
                 Section {
                     labeledField("Payment type", $paymentType)
                     labeledField("Card last 4", $cardLast4)
                 } header: {
-                    Text("Payment").font(.system(size: 16))
+                    Text("Payment").font(.system(size: 18))
                 }
 
                 Section {
                     // Monospaced so a preserved receipt layout keeps its columns.
                     TextEditor(text: $notes)
-                        .font(.system(size: 12, design: .monospaced))
+                        .font(.system(size: 18, design: .monospaced))
                         .frame(minHeight: 60)
                 } header: {
-                    Text("Notes").font(.system(size: 16))
+                    Text("Notes").font(.system(size: 18))
                 }
 
                 Section {
                     TagLocationControl(latitude: $taggedLat, longitude: $taggedLon,
                                        placeName: store)
                 } header: {
-                    Text("Location").font(.system(size: 16))
+                    Text("Location").font(.system(size: 18))
                 } footer: {
                     Text("Tag where you got this receipt — adds a map pin you can open in Maps.")
-                        .font(.system(size: 13))
+                        .font(.system(size: 18))
                 }
             }
             #if os(macOS)
@@ -233,10 +233,10 @@ struct ReceiptEditView: View {
     /// payment read as bare numbers otherwise).
     private func labeledField(_ label: String, _ text: Binding<String>) -> some View {
         HStack {
-            Text(label).font(.system(size: 17)).foregroundStyle(.secondary)
+            Text(label).font(.system(size: 18)).foregroundStyle(.secondary)
             Spacer()
             TextField("", text: text)
-                .font(.system(size: 17))
+                .font(.system(size: 18))
                 .multilineTextAlignment(.trailing)
         }
     }

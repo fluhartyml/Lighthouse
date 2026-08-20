@@ -49,7 +49,7 @@ struct FeedbackView: View {
                     .pickerStyle(.segmented)
                 } header: {
                     Text("Feedback Type")
-                        .font(.system(size: 16))
+                        .font(.system(size: 18))
                 }
 
                 Section {
@@ -58,16 +58,16 @@ struct FeedbackView: View {
                         .frame(minHeight: 150)
                 } header: {
                     Text("Details")
-                        .font(.system(size: 16))
+                        .font(.system(size: 18))
                 }
 
                 Section {
                     Text(deviceInfo)
-                        .font(.system(size: 14, design: .monospaced))
+                        .font(.system(size: 18, design: .monospaced))
                         .foregroundStyle(.secondary)
                 } header: {
                     Text("Device Info (included automatically)")
-                        .font(.system(size: 16))
+                        .font(.system(size: 18))
                 }
             }
             .resizingNavigationTitle("Send Feedback")

@@ -57,7 +57,7 @@ struct MeetingSummaryView: View {
                     Text(value.label.isEmpty ? contactName : "\(value.label) — \(contactName)")
                         .font(.system(size: 19, weight: .semibold))
                     Text(value.date, format: .dateTime.month(.abbreviated).day().year().hour().minute())
-                        .font(.system(size: 16))
+                        .font(.system(size: 18))
                         .foregroundStyle(.secondary)
                 }
 
@@ -88,7 +88,7 @@ struct MeetingSummaryView: View {
                         Button { showScanner = true } label: { Label("Scan", systemImage: "doc.viewfinder") }
                         #endif
                     }
-                    .font(.system(size: 17))
+                    .font(.system(size: 18))
                     .buttonStyle(.plain)
                     .foregroundStyle(.tint)
                 }
@@ -105,7 +105,7 @@ struct MeetingSummaryView: View {
                     if value.attendance == .unknown && value.hasSummary {
                         Label("Reads as attended — you wrote something.",
                               systemImage: "checkmark.circle.fill")
-                            .font(.system(size: 15))
+                            .font(.system(size: 18))
                             .foregroundStyle(.secondary)
                     }
                     Button {
@@ -114,7 +114,7 @@ struct MeetingSummaryView: View {
                     } label: {
                         Label("I attended, nothing to note", systemImage: "checkmark.seal")
                     }
-                    .font(.system(size: 17))
+                    .font(.system(size: 18))
                 }
             }
             #if os(macOS)

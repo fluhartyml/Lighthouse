@@ -66,7 +66,7 @@ struct AskVaultView: View {
 
             Button(action: ask) {
                 Label("Ask", systemImage: "sparkle.magnifyingglass")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 18, weight: .semibold))
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
@@ -89,7 +89,7 @@ struct AskVaultView: View {
             if !result.sources.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("From these entries")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(.secondary)
                     ForEach(result.sources) { item in
                         Button {
@@ -120,7 +120,7 @@ struct AskVaultView: View {
                   ? "Answered on your device — nothing left it."
                   : "Matched by keyword on your device (the smart answer needs an Apple Intelligence device).",
                   systemImage: "lock.shield")
-                .font(.system(size: 13))
+                .font(.system(size: 18))
                 .foregroundStyle(.secondary)
         }
     }
@@ -128,9 +128,9 @@ struct AskVaultView: View {
     private var hint: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Ask in your own words")
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: 18, weight: .semibold))
             Text("For example: \"what's mom's Netflix password\", \"where did I park\", or \"the vet's phone number\". Answers are drawn only from what you've saved, and never leave this device.")
-                .font(.system(size: 15))
+                .font(.system(size: 18))
                 .foregroundStyle(.secondary)
         }
         .padding(.top, 8)

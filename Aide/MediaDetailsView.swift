@@ -47,16 +47,16 @@ struct MediaDetailsForm: View {
             // them here.
             if mode == .all {
                 Section {
-                    TextField("Title", text: $asset.title).font(.system(size: 17))
+                    TextField("Title", text: $asset.title).font(.system(size: 18))
                     TextField("Caption", text: $asset.caption, axis: .vertical)
-                        .font(.system(size: 16)).lineLimit(1...3)
+                        .font(.system(size: 18)).lineLimit(1...3)
                 } header: {
-                    Text("Title & Caption").font(.system(size: 15))
+                    Text("Title & Caption").font(.system(size: 18))
                 } footer: {
                     Text(isPhoto
                          ? "Title and Caption save into the photo — they show in Apple Photos and export with it."
                          : "Stored on this item in the vault.")
-                        .font(.system(size: 12))
+                        .font(.system(size: 18))
                 }
             }
 
@@ -66,23 +66,23 @@ struct MediaDetailsForm: View {
                 if mode == .all {
                     Section {
                         TextEditor(text: $asset.notes)
-                            .font(.system(size: 16))
+                            .font(.system(size: 18))
                             .frame(minHeight: 160)
                     } header: {
-                        Text("Body").font(.system(size: 15))
+                        Text("Body").font(.system(size: 18))
                     } footer: {
                         Text("The full text, no length limit — embedded in the photo's XMP and travels with the file on export.")
-                            .font(.system(size: 12))
+                            .font(.system(size: 18))
                     }
                 }
 
                 Section {
-                    DatePicker("Captured", selection: $captureDate).font(.system(size: 16))
+                    DatePicker("Captured", selection: $captureDate).font(.system(size: 18))
                 } header: {
-                    Text("Photo date").font(.system(size: 15))
+                    Text("Photo date").font(.system(size: 18))
                 } footer: {
                     Text("The photo's own capture date — edit it and it saves into the file.")
-                        .font(.system(size: 12))
+                        .font(.system(size: 18))
                 }
 
                 if hasLocation {
@@ -91,13 +91,13 @@ struct MediaDetailsForm: View {
                             removeLocation()
                         } label: {
                             Label("Remove location from photo", systemImage: "location.slash")
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(.system(size: 18, weight: .semibold))
                         }
                     } header: {
-                        Text("Location").font(.system(size: 15))
+                        Text("Location").font(.system(size: 18))
                     } footer: {
                         Text("Strips the GPS coordinates from this photo's metadata.")
-                            .font(.system(size: 12))
+                            .font(.system(size: 18))
                     }
                 }
 
@@ -105,21 +105,21 @@ struct MediaDetailsForm: View {
                     Section {
                         ForEach(section.rows) { row in
                             HStack(alignment: .top) {
-                                Text(row.key).font(.system(size: 13)).foregroundStyle(.secondary)
+                                Text(row.key).font(.system(size: 18)).foregroundStyle(.secondary)
                                 Spacer()
-                                Text(row.value).font(.system(size: 13))
+                                Text(row.value).font(.system(size: 18))
                                     .multilineTextAlignment(.trailing)
                             }
                         }
                     } header: {
-                        Text(section.title).font(.system(size: 15))
+                        Text(section.title).font(.system(size: 18))
                     }
                 }
             } else if mode == .all {
                 Section {
-                    TextEditor(text: $asset.notes).font(.system(size: 16)).frame(minHeight: 120)
+                    TextEditor(text: $asset.notes).font(.system(size: 18)).frame(minHeight: 120)
                 } header: {
-                    Text("Notes").font(.system(size: 15))
+                    Text("Notes").font(.system(size: 18))
                 }
             }
         }
@@ -194,7 +194,7 @@ struct MediaDetailsView: View {
                 .resizingNavigationTitle("Details")
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { dismiss() }.font(.system(size: 17, weight: .semibold))
+                        Button("Done") { dismiss() }.font(.system(size: 18, weight: .semibold))
                     }
                 }
         }

@@ -102,14 +102,14 @@ struct ExistingContactPickerView: View {
                     .font(.system(size: 19, weight: .semibold))
                 if !item.secondaryName.isEmpty {
                     Text(item.secondaryName)
-                        .font(.system(size: 16))
+                        .font(.system(size: 18))
                         .foregroundStyle(.secondary)
                 }
                 // Where it lives now, so it is obvious this is the same card
                 // rather than a copy about to be made.
                 if let home = item.folder?.name, !home.isEmpty {
                     Label(home, systemImage: "folder")
-                        .font(.system(size: 15))
+                        .font(.system(size: 18))
                         .foregroundStyle(.tertiary)
                 }
             }

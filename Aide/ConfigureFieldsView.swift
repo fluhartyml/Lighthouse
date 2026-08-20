@@ -25,7 +25,7 @@ struct ConfigureFieldsView: View {
                 if hideable.isEmpty {
                     Section {
                         Text("This folder type has no optional built-in fields to hide.")
-                            .font(.system(size: 15))
+                            .font(.system(size: 18))
                             .foregroundStyle(.secondary)
                     }
                 } else {
@@ -35,13 +35,13 @@ struct ConfigureFieldsView: View {
                                 get: { !folder.isFieldHidden(field.key) },
                                 set: { folder.setField(field.key, hidden: !$0) }
                             ))
-                            .font(.system(size: 17))
+                            .font(.system(size: 18))
                         }
                     } header: {
-                        Text("Built-in fields").font(.system(size: 16))
+                        Text("Built-in fields").font(.system(size: 18))
                     } footer: {
                         Text("Turn a field off to hide it from this folder. Hiding never deletes data — turn it back on and it returns.")
-                            .font(.system(size: 13))
+                            .font(.system(size: 18))
                     }
                 }
 
@@ -58,11 +58,11 @@ struct ConfigureFieldsView: View {
                             }
                             .buttonStyle(.plain)
                         }
-                        .font(.system(size: 17))
+                        .font(.system(size: 18))
                     }
                     HStack {
                         TextField("New field name", text: $newFieldName)
-                            .font(.system(size: 17))
+                            .font(.system(size: 18))
                         Button {
                             let name = newFieldName.trimmingCharacters(in: .whitespaces)
                             guard !name.isEmpty else { return }
@@ -75,10 +75,10 @@ struct ConfigureFieldsView: View {
                         .disabled(newFieldName.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 } header: {
-                    Text("Custom fields").font(.system(size: 16))
+                    Text("Custom fields").font(.system(size: 18))
                 } footer: {
                     Text("Add your own named fields to every item in this folder.")
-                        .font(.system(size: 13))
+                        .font(.system(size: 18))
                 }
             }
             #if os(macOS)

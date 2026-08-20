@@ -79,7 +79,7 @@ struct RecordNotesSection: View {
                 if !note.detectedSpeakers.isEmpty {
                     Button { renamingSpeakersOn = note } label: {
                         Label("Rename speakers", systemImage: "person.wave.2")
-                            .font(.system(size: 16, weight: .medium))
+                            .font(.system(size: 18, weight: .medium))
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(.tint)
@@ -95,7 +95,7 @@ struct RecordNotesSection: View {
                 item.appendNote(body: "", in: modelContext)
             } label: {
                 Label("Add another note", systemImage: "note.text.badge.plus")
-                    .font(.system(size: 17, weight: .medium))
+                    .font(.system(size: 18, weight: .medium))
             }
             .buttonStyle(.plain)
             .foregroundStyle(.tint)
@@ -134,7 +134,7 @@ private struct NoteRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             TextField("Title (optional)", text: $note.title)
-                .font(.system(size: 17, weight: .semibold))
+                .font(.system(size: 18, weight: .semibold))
                 .textFieldStyle(.plain)
             TextEditor(text: $note.body)
                 .font(.system(size: 18))
@@ -144,7 +144,7 @@ private struct NoteRow: View {
                 Spacer()
                 Button(role: .destructive) { confirmingRemove = true } label: {
                     Label("Remove", systemImage: "trash")
-                        .font(.system(size: 15))
+                        .font(.system(size: 18))
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.red)
@@ -194,9 +194,9 @@ struct NoteAudioBadge: View {
                 .foregroundStyle(.tint)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Recording · \(minutesSeconds)")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 18, weight: .semibold))
                 Text(status)
-                    .font(.system(size: 15))
+                    .font(.system(size: 18))
                     .foregroundStyle(note.transcriptError.isEmpty ? Color.secondary : Color.red)
             }
             Spacer(minLength: 0)

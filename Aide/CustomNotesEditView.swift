@@ -55,7 +55,7 @@ struct CustomNotesEditView: View {
                     TextField("Title", text: $title)
                         .font(.system(size: 18))
                 } header: {
-                    Text("Title").font(.system(size: 16))
+                    Text("Title").font(.system(size: 18))
                 }
 
                 // The note body leads — this is the point of a Custom/Notes item.
@@ -64,7 +64,7 @@ struct CustomNotesEditView: View {
                         .font(.system(size: 18))
                         .frame(minHeight: 220)
                 } header: {
-                    Text("Note").font(.system(size: 16))
+                    Text("Note").font(.system(size: 18))
                 }
 
                 // PIN / Code used to sit here. Michael took it off the note sheet on
@@ -82,11 +82,11 @@ struct CustomNotesEditView: View {
                     }
                     imageArea
                 } header: {
-                    Text("Attachments").font(.system(size: 16))
+                    Text("Attachments").font(.system(size: 18))
                 } footer: {
                     if !attachedImages.isEmpty {
                         Text("\"Fill from image\" reads the image with on-device text recognition and fills any empty fields — you can edit them before saving.")
-                            .font(.system(size: 13))
+                            .font(.system(size: 18))
                     }
                 }
 
@@ -94,10 +94,10 @@ struct CustomNotesEditView: View {
                     TagLocationControl(latitude: $taggedLat, longitude: $taggedLon,
                                        placeName: title)
                 } header: {
-                    Text("Location").font(.system(size: 16))
+                    Text("Location").font(.system(size: 18))
                 } footer: {
                     Text("Tag where you made this note — adds a map pin you can open in Maps.")
-                        .font(.system(size: 13))
+                        .font(.system(size: 18))
                 }
             }
             #if os(iOS)
@@ -207,7 +207,7 @@ struct CustomNotesEditView: View {
                     .font(.system(size: 40))
                     .foregroundStyle(.secondary)
                 Text("Add an image — it'll appear here.")
-                    .font(.system(size: 15))
+                    .font(.system(size: 18))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }

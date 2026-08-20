@@ -165,7 +165,7 @@ struct PhotoJournalView: View {
                     .lineLimit(1)
                 if !asset.caption.isEmpty {
                     Text(asset.caption)
-                        .font(.system(size: 16))
+                        .font(.system(size: 18))
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
                 }

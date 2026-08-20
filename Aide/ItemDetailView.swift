@@ -403,7 +403,7 @@ struct ItemDetailView: View {
                     item.dateModified = Date()
                 } label: {
                     Label("Remove location", systemImage: "trash")
-                        .font(.system(size: 15))
+                        .font(.system(size: 18))
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.red)
@@ -508,7 +508,7 @@ struct ItemDetailView: View {
             if !photoList.isEmpty {
                 Button { showPresentCard = true } label: {
                     Label("Present to Cashier", systemImage: "barcode.viewfinder")
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.system(size: 18, weight: .semibold))
                 }
                 .buttonStyle(.borderedProminent)
                 .padding(.top, 4)
@@ -533,7 +533,7 @@ struct ItemDetailView: View {
 
             hideable("apptProvider") { contactField("Provider", text: $item.apptProvider, systemImage: "person") }
             DatePicker("Date & time", selection: $item.apptDate)
-                .font(.system(size: 17))
+                .font(.system(size: 18))
             hideable("apptPrep") { contactField("Prep / instructions", text: $item.apptPrep, systemImage: "list.clipboard") }
             hideable("apptAddress") {
                 VStack(alignment: .leading, spacing: 8) {
@@ -548,7 +548,7 @@ struct ItemDetailView: View {
                     Task { await addAppointment(toReminders: false) }
                 } label: {
                     Label("Add to Calendar", systemImage: "calendar.badge.plus")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 18, weight: .semibold))
                 }
                 .buttonStyle(.borderedProminent)
 
@@ -556,7 +556,7 @@ struct ItemDetailView: View {
                     Task { await addAppointment(toReminders: true) }
                 } label: {
                     Label("Add to Reminders", systemImage: "checklist")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 18, weight: .semibold))
                 }
                 .buttonStyle(.bordered)
             }
@@ -564,7 +564,7 @@ struct ItemDetailView: View {
 
             if let apptStatus {
                 Text(apptStatus)
-                    .font(.system(size: 14))
+                    .font(.system(size: 18))
                     .foregroundStyle(.secondary)
             }
         }
@@ -643,22 +643,22 @@ struct ItemDetailView: View {
                 }
             }
             hideable("receiptPhone") { contactField("Phone", text: $item.receiptPhone, systemImage: "phone") }
-            DatePicker("Date & time", selection: $item.receiptDate).font(.system(size: 16))
+            DatePicker("Date & time", selection: $item.receiptDate).font(.system(size: 18))
 
             // Line items — editable, because OCR is unreliable and every scanned
             // line needs to be correctable after the fact. Long-press a row to
             // delete it (this is a ScrollView, so no swipe-to-delete).
-            Text("Items").font(.system(size: 15, weight: .semibold)).foregroundStyle(.secondary)
+            Text("Items").font(.system(size: 18, weight: .semibold)).foregroundStyle(.secondary)
             ForEach(item.receiptItems.indices, id: \.self) { idx in
                 HStack {
                     TextField("Item", text: lineItemBinding(idx, \.name))
-                        .font(.system(size: 16))
+                        .font(.system(size: 18))
                         #if os(iOS)
                         .autocorrectionDisabled()
                         #endif
                     Spacer()
                     TextField("Price", text: lineItemBinding(idx, \.price))
-                        .font(.system(size: 16))
+                        .font(.system(size: 18))
                         .multilineTextAlignment(.trailing)
                         .frame(width: 90)
                         #if os(iOS)
@@ -672,7 +672,7 @@ struct ItemDetailView: View {
                 }
             }
             Button { addReceiptItem() } label: {
-                Label("Add item", systemImage: "plus.circle").font(.system(size: 15))
+                Label("Add item", systemImage: "plus.circle").font(.system(size: 18))
             }
 
             Group {
@@ -687,7 +687,7 @@ struct ItemDetailView: View {
                 Task { await makeShoppingList() }
             } label: {
                 Label("Make shopping list", systemImage: "cart.badge.plus")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 18, weight: .semibold))
             }
             .buttonStyle(.borderedProminent)
             .padding(.top, 4)
@@ -697,13 +697,13 @@ struct ItemDetailView: View {
                 Task { await addStoreToContacts() }
             } label: {
                 Label("Add store to Contacts", systemImage: "person.crop.circle.badge.plus")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 18, weight: .semibold))
             }
             .buttonStyle(.bordered)
             .disabled(item.title.isEmpty && item.receiptPhone.isEmpty && item.receiptAddress.isEmpty)
 
             if let receiptStatus {
-                Text(receiptStatus).font(.system(size: 14)).foregroundStyle(.secondary)
+                Text(receiptStatus).font(.system(size: 18)).foregroundStyle(.secondary)
             }
         }
     }
@@ -759,7 +759,7 @@ struct ItemDetailView: View {
                 .keyboardType(numeric ? .numberPad : .decimalPad)
                 #endif
         }
-        .font(.system(size: 16, weight: bold ? .semibold : .regular))
+        .font(.system(size: 18, weight: bold ? .semibold : .regular))
     }
 
     /// A binding into one line item's field that writes the whole array back
@@ -908,7 +908,7 @@ struct ItemDetailView: View {
             .pickerStyle(.segmented)
             if isEditing {
                 Text("Chooses which name this card is listed and sorted under.")
-                    .font(.system(size: 15))
+                    .font(.system(size: 18))
                     .foregroundStyle(.tertiary)
             }
 
@@ -999,7 +999,7 @@ struct ItemDetailView: View {
         if homes.count > 1 {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Appears in")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(.secondary)
                 ForEach(homes, id: \.persistentModelID) { f in
                     if let openFolder {

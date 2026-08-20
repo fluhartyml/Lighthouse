@@ -72,7 +72,7 @@ struct JournalEntryEditView: View {
                                 .rotationEffect(.degrees(showDatePicker ? 180 : 0))
                                 .foregroundStyle(.secondary)
                         }
-                        .font(.system(size: 17))
+                        .font(.system(size: 18))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -84,10 +84,10 @@ struct JournalEntryEditView: View {
                             .labelsHidden()
                     }
                 } header: {
-                    Text("When").font(.system(size: 16))
+                    Text("When").font(.system(size: 18))
                 } footer: {
                     Text("Stamped to the second. Entries sort newest-first by this date — editing later won't move it.")
-                        .font(.system(size: 13))
+                        .font(.system(size: 18))
                 }
 
                 // Hero image above the title, separating it from the date.
@@ -95,13 +95,13 @@ struct JournalEntryEditView: View {
                     if let data = headerImage.first { headerThumb(data) }
                     captureButtons
                 } header: {
-                    Text("Header image").font(.system(size: 16))
+                    Text("Header image").font(.system(size: 18))
                 }
 
                 Section {
                     TextField("Title", text: $title).font(.system(size: 18))
                 } header: {
-                    Text("Title").font(.system(size: 16))
+                    Text("Title").font(.system(size: 18))
                 }
 
                 Section {
@@ -123,22 +123,22 @@ struct JournalEntryEditView: View {
                             .foregroundStyle(.secondary)
                             .frame(width: 30, alignment: .trailing)
                     }
-                    .font(.system(size: 15))
+                    .font(.system(size: 18))
                 } header: {
-                    Text("Body").font(.system(size: 16))
+                    Text("Body").font(.system(size: 18))
                 } footer: {
                     Text("Drag to size your writing — remembered next time. What you set is the size you get.")
-                        .font(.system(size: 13))
+                        .font(.system(size: 18))
                 }
 
                 Section {
                     TagLocationControl(latitude: $taggedLat, longitude: $taggedLon,
                                        placeName: title, appendImageTo: $locationImages)
                 } header: {
-                    Text("Location").font(.system(size: 16))
+                    Text("Location").font(.system(size: 18))
                 } footer: {
                     Text("Tag where you're writing this — adds a map pin you can open in Maps.")
-                        .font(.system(size: 13))
+                        .font(.system(size: 18))
                 }
             }
             #if os(macOS)

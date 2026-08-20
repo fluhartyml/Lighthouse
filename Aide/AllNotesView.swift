@@ -95,7 +95,7 @@ private struct AllNotesRow: View {
                 .lineLimit(1)
             if !note.body.isEmpty {
                 Text(note.body)
-                    .font(.system(size: 16))
+                    .font(.system(size: 18))
                     .foregroundStyle(.secondary)
                     .lineLimit(3)
             }
@@ -105,7 +105,7 @@ private struct AllNotesRow: View {
                 Text("·")
                 Text(note.dateModified, format: .dateTime.month(.abbreviated).day().year())
             }
-            .font(.system(size: 15))
+            .font(.system(size: 18))
             .foregroundStyle(.secondary)
         }
         .padding(.vertical, 4)
@@ -132,13 +132,13 @@ private struct MasterNoteEditor: View {
                 // Editable, because Michael asked for it: the app's guess at where
                 // a note came from is a guess, and he should be able to correct it.
                 TextField("Where this note came from", text: $note.origin)
-                    .font(.system(size: 17))
+                    .font(.system(size: 18))
             }
             Section {
                 Text(holders <= 1
                      ? "Nothing else points at this note."
                      : "Appears in \(holders) places.")
-                    .font(.system(size: 15))
+                    .font(.system(size: 18))
                     .foregroundStyle(.secondary)
             }
         }

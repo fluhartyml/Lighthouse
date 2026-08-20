@@ -2,138 +2,174 @@
 //  NoteRecorderView.swift
 //  Lighthouse
 //
-//  The fourth capture button. Library, Camera and Scan are not three features —
-//  they are three answers to "how do I get something into this note?" (Michael,
-//  2026-08-20). Recording is simply the fourth, so it needed no new record type,
-//  no new folder and no new screen concept.
+//  The fourth capture button — and a PORT of Transcription Keeper's recording
+//  screen, not a redesign of it.
 //
-//  TWO THINGS ARE CARRIED OVER FROM THE EXAM ROOM, and both are his, not mine:
+//  I got this wrong the first time (2026-08-20). I ported the recorder ENGINE and
+//  then rebuilt the SCREEN from scratch, and Michael caught it immediately: "the
+//  record screen does not operate or function like it does in the transcription
+//  keeper app." He was right, and the miss was functional, not cosmetic:
 //
-//  1. THE CONSPICUOUS RECORDING INDICATOR — a red dot, the word "Recording", a red
-//     level meter, a red button. Verified present in Transcription Keeper and
-//     ported as-is. It must never become subtle: Apple's agreement §3.3.3(A)
-//     requires a conspicuous indicator and forbids an app designed for discreet
-//     capture, and Michael satisfied that rule BY INSTINCT before either of us
-//     knew it existed — phone face-up on the desk, screen visible to his doctor.
-//     His behaviour is the design requirement.
+//    THE SCREEN LISTENS THE MOMENT IT APPEARS. The meter runs live with a white
+//    threshold line drawn across it, so you can watch the actual room against the
+//    line and set the gain BEFORE you ever hit record. That is literally step one
+//    of what he did in the exam room on 17 August — squelching out hallway noise
+//    with the phone already listening. My version left the meter dead until you
+//    pressed record, which made setting the gain against the room impossible.
 //
-//  2. THE SENSITIVITY SLIDER STAYS ON THIS SCREEN. He set the gain in the room,
-//     against the actual hallway noise, seconds before recording. A threshold
-//     buried in Settings cannot be set against the noise you are actually in.
+//  Everything else here matches his app because familiarity IS the feature: the
+//  0.05–0.8 slider with its speaker icons and percentage readout, the big 48pt
+//  monospaced captured-time with session time beneath it, the white circle that
+//  becomes a white square while running, the status line that only appears once a
+//  session is live.
 //
-//  AND THE ORDERING RULE: the audio is committed to durable storage the instant
-//  recording stops, BEFORE transcription is attempted. Transcription can then fail
-//  and the recording is still there — "you have the audio, transcript pending",
-//  never nothing. That is the fail-safe principle as product design, and it is
-//  what went wrong on 17 August.
+//  KEPT FROM THE FIRST ATTEMPT because §3.3.3(A) requires it and his own instinct
+//  demanded it: the conspicuous indicator — red dot, the word "Recording", red
+//  level, red button. It may never become subtle.
+//
+//  AND NOTHING FAILS SILENTLY HERE. The first version bailed out of stop with a
+//  bare `guard let url else { return }`, so a recorder that never started looked
+//  exactly like a button that did nothing — which is what he hit. Every path now
+//  says what happened.
 //
 
 #if os(iOS)
 import SwiftUI
 import SwiftData
+import AVFoundation
 
 struct NoteRecorderView: View {
-    /// The note the recording attaches to.
     @Bindable var note: Note
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @State private var recorder = NoteAudioRecorder()
     @State private var isTranscribing = false
-    /// How many voices to expect. THE knob that stops the over-split Michael saw in
-    /// the spike, and it belongs on this screen rather than in a config file
-    /// because he is the one who knows how many people are in the room.
+    @State private var status = ""
     @State private var expectedSpeakers = 2
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 24) {
-                indicator
+                statusLine
                 meter
-                sensitivity
-                speakerCount
+                durations
                 Spacer()
+                speakerCount
                 recordButton
-                if let error = recorder.errorMessage {
-                    Text(error)
-                        .font(.system(size: 15))
-                        .foregroundStyle(.red)
-                        .multilineTextAlignment(.center)
-                }
+                messages
             }
             .padding(24)
             .resizingNavigationTitle("Record")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") { finish() }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { finish() }.fontWeight(.semibold)
                 }
             }
-            .onAppear { recorder.noteID = note.id }
-            .interactiveDismissDisabled(recorder.isSessionActive)
+            .onAppear {
+                recorder.noteID = note.id
+                // LISTEN IMMEDIATELY. This is the line whose absence broke the
+                // whole workflow — without it the meter is dead and the gain
+                // cannot be set against the room you are actually in.
+                requestMicThenMonitor()
+            }
+            .onDisappear { recorder.stopMonitoring() }
+            .interactiveDismissDisabled(recorder.isSessionActive || isTranscribing)
         }
     }
 
-    // MARK: - The indicator that may never become subtle
+    // MARK: - Pieces
 
-    private var indicator: some View {
-        HStack(spacing: 10) {
-            Circle()
-                .fill(recorder.isCapturing ? Color.red : Color.orange)
-                .frame(width: 18, height: 18)
-            Text(recorder.isSessionActive
-                 ? (recorder.isCapturing ? "Recording" : "Listening…")
-                 : "Ready")
-                .font(.system(size: 24, weight: .bold))
-                .foregroundStyle(recorder.isCapturing ? .red : (recorder.isSessionActive ? .orange : .secondary))
+    private var statusLine: some View {
+        Group {
+            if recorder.isSessionActive {
+                HStack(spacing: 8) {
+                    Circle()
+                        .fill(recorder.isCapturing ? Color.red : Color.orange)
+                        .frame(width: 14, height: 14)
+                    Text(recorder.isCapturing ? "Recording" : "Listening…")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(recorder.isCapturing ? Color.red : Color.orange)
+                }
+            } else if isTranscribing {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text(status.isEmpty ? "Working…" : status)
+                        .font(.system(size: 18))
+                }
+            } else {
+                Text(recorder.isMonitoring ? "Listening — set the level, then record" : "Ready")
+                    .font(.system(size: 18))
+                    .foregroundStyle(.secondary)
+            }
         }
-        .padding(.top, 8)
+        .frame(height: 28)
     }
 
+    /// The live meter with the threshold line across it — the control that makes
+    /// setting the gain against the room possible.
     private var meter: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 8) {
+            Text("Audio Level")
+                .font(.system(size: 18))
+                .foregroundStyle(.secondary)
+
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(.quaternary)
-                    Capsule()
-                        .fill(recorder.isCapturing ? Color.red : Color.orange)
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(Color.gray.opacity(0.3))
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(levelColor)
                         .frame(width: geo.size.width * CGFloat(min(max(recorder.currentLevel, 0), 1)))
+                    Rectangle()
+                        .fill(Color.white)
+                        .frame(width: 2)
+                        .offset(x: geo.size.width * CGFloat(recorder.threshold) - 1)
                 }
             }
-            .frame(height: 16)
+            .frame(height: 24)
+
             HStack {
-                Text("Captured \(time(recorder.capturedDuration))")
-                Spacer()
-                Text("Session \(time(recorder.sessionDuration))")
+                Image(systemName: "speaker.fill")
+                    .foregroundStyle(.secondary).font(.system(size: 13))
+                Slider(value: $recorder.threshold, in: 0.05...0.8)
+                    .tint(.orange)
+                Image(systemName: "speaker.wave.3.fill")
+                    .foregroundStyle(.secondary).font(.system(size: 13))
             }
-            .font(.system(size: 15))
-            .foregroundStyle(.secondary)
-        }
-    }
 
-    /// On this screen, never in Settings — see the header.
-    private var sensitivity: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Sensitivity")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(.secondary)
-            Slider(value: $recorder.threshold, in: 0...1)
-            Text("Audio quieter than this is treated as background and skipped. Set it against the room you are actually in.")
-                .font(.system(size: 14))
+            Text("Sensitivity Threshold: \(Int(recorder.threshold * 100))%")
+                .font(.system(size: 18))
                 .foregroundStyle(.secondary)
         }
     }
 
+    private var levelColor: Color {
+        recorder.currentLevel > recorder.threshold ? .red : .orange
+    }
+
+    private var durations: some View {
+        Group {
+            if recorder.isSessionActive {
+                VStack(spacing: 4) {
+                    Text(formatted(recorder.capturedDuration))
+                        .font(.system(size: 48, weight: .light, design: .monospaced))
+                        .foregroundStyle(recorder.isCapturing ? Color.red : Color.primary)
+                    Text("Session: \(formatted(recorder.sessionDuration))")
+                        .font(.system(size: 18))
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .frame(height: 70)
+    }
+
+    /// The knob that prevents the over-split, where the person who knows how many
+    /// people are in the room can reach it.
     private var speakerCount: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("People talking")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(.secondary)
-            Stepper(value: $expectedSpeakers, in: 1...8) {
-                Text(expectedSpeakers == 1 ? "Just me" : "\(expectedSpeakers) people")
-                    .font(.system(size: 18))
-            }
-            Text("Used to tell voices apart in the transcript. You can rename or correct the speakers afterwards.")
-                .font(.system(size: 14))
+        Stepper(value: $expectedSpeakers, in: 1...8) {
+            Text(expectedSpeakers == 1 ? "Just me talking" : "\(expectedSpeakers) people talking")
+                .font(.system(size: 18))
                 .foregroundStyle(.secondary)
         }
         .disabled(recorder.isSessionActive)
@@ -143,52 +179,101 @@ struct NoteRecorderView: View {
         Button(action: toggle) {
             ZStack {
                 Circle()
-                    .fill(Color.red.opacity(recorder.isSessionActive ? 1.0 : 0.8))
-                    .frame(width: 96, height: 96)
-                Image(systemName: recorder.isSessionActive ? "stop.fill" : "mic.fill")
-                    .font(.system(size: 38, weight: .bold))
-                    .foregroundStyle(.white)
+                    .fill(recorder.isSessionActive ? Color.red : Color.red.opacity(0.8))
+                    .frame(width: 80, height: 80)
+                if recorder.isSessionActive {
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(Color.white)
+                        .frame(width: 30, height: 30)
+                } else {
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: 30, height: 30)
+                }
             }
         }
         .buttonStyle(.plain)
         .disabled(isTranscribing)
     }
 
+    /// Nothing fails silently. A recorder that never started used to look exactly
+    /// like a button that did nothing.
+    private var messages: some View {
+        VStack(spacing: 6) {
+            if let error = recorder.errorMessage {
+                Text(error)
+                    .font(.system(size: 18))
+                    .foregroundStyle(.red)
+                    .multilineTextAlignment(.center)
+            }
+            if !status.isEmpty && !isTranscribing {
+                Text(status)
+                    .font(.system(size: 18))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .frame(minHeight: 40)
+    }
+
     // MARK: - Actions
+
+    /// Ask for the microphone, THEN listen. Without permission the meter would sit
+    /// at zero forever with no explanation, which reads as broken.
+    private func requestMicThenMonitor() {
+        AVAudioApplication.requestRecordPermission { granted in
+            Task { @MainActor in
+                if granted {
+                    recorder.startMonitoring()
+                } else {
+                    recorder.errorMessage = "Lighthouse needs microphone access to record. Settings → Lighthouse → Microphone."
+                }
+            }
+        }
+    }
 
     private func toggle() {
         if recorder.isSessionActive {
             stopAndKeep()
         } else {
+            status = ""
             recorder.startRecording()
+            if !recorder.isSessionActive && recorder.errorMessage == nil {
+                recorder.errorMessage = "Recording did not start."
+            }
         }
     }
 
     /// Stop, KEEP THE AUDIO FIRST, then try to transcribe.
     private func stopAndKeep() {
-        guard let url = recorder.stopRecording() else { return }
+        let captured = recorder.capturedDuration
+        guard let url = recorder.stopRecording() else {
+            // Previously a silent return — the exact "it does nothing" Michael hit.
+            recorder.errorMessage = "Nothing was recorded, so there is no audio to save."
+            return
+        }
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            recorder.errorMessage = "The recording file was not written to \(url.lastPathComponent)."
+            return
+        }
 
-        // 1. The irreplaceable half, committed before anything can go wrong.
         note.audioFileName = url.lastPathComponent
-        note.audioDurationSeconds = recorder.capturedDuration
+        note.audioDurationSeconds = captured
         note.transcriptError = ""
         note.dateModified = Date()
+        status = "Audio saved (\(formatted(captured)))."
 
-        // 2. The regenerable half. If this fails, the recording is still there and
-        //    the transcript can be re-run later against the saved file.
         isTranscribing = true
         Task {
             defer { isTranscribing = false }
             do {
+                status = "Transcribing…"
                 let tokens = try await NoteTranscriptionService.timedTokens(fileAt: url)
 
-                // WHO said it, not just what. Diarization is attempted, and a
-                // failure here does NOT lose the transcript — the words fall back
-                // to a single unattributed speaker, because words without speakers
-                // still beat no words. Same ordering rule as the audio itself.
                 var spans: [SpeakerSpan] = []
                 #if canImport(FluidAudio)
                 do {
+                    status = "Separating speakers…"
                     spans = try await NoteDiarizationService.diarize(fileAt: url,
                                                                      expectedSpeakers: expectedSpeakers)
                 } catch {
@@ -202,18 +287,23 @@ struct NoteRecorderView: View {
                 note.detectedSpeakers = laid.speakers
                 if note.body.isEmpty { note.body = laid.text }
                 note.dateModified = Date()
+                status = laid.text.isEmpty
+                    ? "Audio saved, but no speech was recognised."
+                    : "Done. Transcript is on the note."
             } catch {
                 note.transcriptError = error.localizedDescription
+                status = "Audio saved. Transcript failed — you can try again later."
             }
         }
     }
 
     private func finish() {
         if recorder.isSessionActive { stopAndKeep() }
+        recorder.stopMonitoring()
         dismiss()
     }
 
-    private func time(_ seconds: TimeInterval) -> String {
+    private func formatted(_ seconds: TimeInterval) -> String {
         let s = Int(seconds.rounded())
         return String(format: "%d:%02d", s / 60, s % 60)
     }

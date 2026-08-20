@@ -28,13 +28,13 @@ struct LockedFolderView: View {
                 .font(.system(size: 24, weight: .bold))
 
             Text("Unlock with Face ID to view its contents.")
-                .font(.system(size: 17))
+                .font(.system(size: 18))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
 
             if failed {
                 Text("Authentication failed. Tap to try again.")
-                    .font(.system(size: 15))
+                    .font(.system(size: 18))
                     .foregroundStyle(.red)
             }
 

@@ -48,27 +48,27 @@ struct AppointmentEditView: View {
                         fillFromPastedText()
                     } label: {
                         Label("Fill from pasted text", systemImage: "doc.on.clipboard")
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.system(size: 18, weight: .semibold))
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(Color.accentColor)
                 } footer: {
                     Text("Paste a doctor's reminder text elsewhere, then tap this — it reads the clipboard and fills the fields, dropping the \"reply STOP\" noise.")
-                        .font(.system(size: 13))
+                        .font(.system(size: 18))
                 }
 
                 Section {
                     field("Practice / office", $practice)
                     field("Provider (who it's with)", $provider)
                 } header: {
-                    Text("Appointment").font(.system(size: 16))
+                    Text("Appointment").font(.system(size: 18))
                 }
 
                 Section {
                     DatePicker("Date & time", selection: $date)
-                        .font(.system(size: 17))
+                        .font(.system(size: 18))
                 } header: {
-                    Text("When").font(.system(size: 16))
+                    Text("When").font(.system(size: 18))
                 }
 
                 Section {
@@ -76,17 +76,17 @@ struct AppointmentEditView: View {
                         .font(.system(size: 18))
                         .frame(minHeight: 70)
                 } header: {
-                    Text("Prep / instructions").font(.system(size: 16))
+                    Text("Prep / instructions").font(.system(size: 18))
                 } footer: {
                     Text("e.g. \"fasting labs 1 week prior.\" A day-before reminder is added when you push to Calendar.")
-                        .font(.system(size: 13))
+                        .font(.system(size: 18))
                 }
 
                 Section {
                     field("Address", $address)
                     field("Phone", $phone)
                 } header: {
-                    Text("Contact").font(.system(size: 16))
+                    Text("Contact").font(.system(size: 18))
                 }
 
                 Section {
@@ -94,7 +94,7 @@ struct AppointmentEditView: View {
                         .font(.system(size: 18))
                         .frame(minHeight: 60)
                 } header: {
-                    Text("Notes").font(.system(size: 16))
+                    Text("Notes").font(.system(size: 18))
                 }
 
                 Section {
@@ -102,10 +102,10 @@ struct AppointmentEditView: View {
                     fillFromImageButton
                     captureButtons
                 } header: {
-                    Text("Card photo").font(.system(size: 16))
+                    Text("Card photo").font(.system(size: 18))
                 } footer: {
                     Text("\"Fill from image\" scans the appointment card and fills any empty fields.")
-                        .font(.system(size: 13))
+                        .font(.system(size: 18))
                 }
             }
             #if os(macOS)

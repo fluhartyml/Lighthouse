@@ -45,7 +45,7 @@ struct AboutView: View {
 
                     VStack(spacing: 8) {
                         Text("Built by Michael Fluharty")
-                            .font(.system(size: 16))
+                            .font(.system(size: 18))
                             .foregroundStyle(.secondary)
                     }
                     .padding(.horizontal, 30)

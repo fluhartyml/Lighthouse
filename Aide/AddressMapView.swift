@@ -50,7 +50,7 @@ struct AddressMapView: View {
             .frame(height: 150)
             .overlay {
                 Label("Locating on map…", systemImage: "mappin.and.ellipse")
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.system(size: 18, weight: .medium))
                     .foregroundStyle(.secondary)
             }
     }
@@ -100,7 +100,7 @@ struct MiniMapCard: View {
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(alignment: .bottomTrailing) {
                 Label("Directions", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 18, weight: .semibold))
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(.ultraThinMaterial, in: Capsule())
                     .padding(8)
@@ -146,7 +146,7 @@ struct TagLocationControl: View {
                     latitude = nil
                     longitude = nil
                 } label: {
-                    Label("Remove location", systemImage: "trash").font(.system(size: 15))
+                    Label("Remove location", systemImage: "trash").font(.system(size: 18))
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.red)

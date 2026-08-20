@@ -271,7 +271,7 @@ struct ContactEditView: View {
                 }
             } footer: {
                 Text("Start from scratch below, pull one of your Apple Contacts in (with their photo), or hand the phone to a guest to enter their own info.")
-                    .font(.system(size: 13))
+                    .font(.system(size: 18))
             }
             #endif
 
@@ -291,7 +291,7 @@ struct ContactEditView: View {
                     .textInputAutocapitalization(.words)
                     #endif
             } header: {
-                Text(isBusiness ? "Company" : "Name").font(.system(size: 16))
+                Text(isBusiness ? "Company" : "Name").font(.system(size: 18))
             }
 
             Section {
@@ -305,7 +305,7 @@ struct ContactEditView: View {
                     contactField("Source", text: $relationship, systemImage: "location")
                 }
             } header: {
-                Text("Details").font(.system(size: 16))
+                Text("Details").font(.system(size: 18))
             }
 
             Section {
@@ -313,7 +313,7 @@ struct ContactEditView: View {
                     .font(.system(size: 18))
                     .frame(minHeight: 80)
             } header: {
-                Text("Notes").font(.system(size: 16))
+                Text("Notes").font(.system(size: 18))
             }
 
             Section {
@@ -323,10 +323,10 @@ struct ContactEditView: View {
                 fillFromImageButton
                 captureButtons
             } header: {
-                Text(isBusiness ? "Logo / Card" : "Photo / Card").font(.system(size: 16))
+                Text(isBusiness ? "Logo / Card" : "Photo / Card").font(.system(size: 18))
             } footer: {
                 Text("\"Fill from image\" scans a card and fills any empty fields with on-device text recognition.")
-                    .font(.system(size: 13))
+                    .font(.system(size: 18))
             }
         }
         #if os(macOS)
@@ -642,7 +642,7 @@ struct ContactEditView: View {
                     Text("Add Your Contact Info")
                         .font(.system(size: 26, weight: .bold))
                     Text("Enter your details and take a selfie, then hand the phone back.")
-                        .font(.system(size: 16)).foregroundStyle(.secondary)
+                        .font(.system(size: 18)).foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }
 
@@ -698,7 +698,7 @@ struct ContactEditView: View {
                 activeSheet = .selfie
             } label: {
                 Label(attachedImages.isEmpty ? "Take Selfie" : "Retake Selfie", systemImage: "camera")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 18, weight: .semibold))
             }
             .buttonStyle(.bordered)
         }
@@ -756,7 +756,7 @@ struct ContactEditView: View {
             .background(.ultraThinMaterial)
             .clipShape(RoundedRectangle(cornerRadius: 14))
             Text("This turns off Guided Access so only you can use the rest of the phone.")
-                .font(.system(size: 15)).foregroundStyle(.secondary)
+                .font(.system(size: 18)).foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Spacer()
             Button {
@@ -780,7 +780,7 @@ struct ContactEditView: View {
                 .frame(width: 34, height: 34)
                 .background(Circle().fill(Color.accentColor.opacity(0.15)))
                 .foregroundStyle(Color.accentColor)
-            Text(text).font(.system(size: 17))
+            Text(text).font(.system(size: 18))
             Spacer(minLength: 0)
             Image(systemName: systemImage).font(.system(size: 20)).foregroundStyle(.secondary)
         }

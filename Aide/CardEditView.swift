@@ -67,10 +67,10 @@ struct CardEditView: View {
                     scanCardButton
                     addPhotoButtons
                 } header: {
-                    Text("Card Photos").font(.system(size: 16))
+                    Text("Card Photos").font(.system(size: 18))
                 } footer: {
                     Text("Scan Card reads both sides on-device and fills the number, expiry, and security codes for you. Or add a photo manually. Verify the fields — small or embossed print scans imperfectly.")
-                        .font(.system(size: 13))
+                        .font(.system(size: 18))
                 }
 
                 Section {
@@ -88,7 +88,7 @@ struct CardEditView: View {
                     }
                     .font(.system(size: 18))
                 } header: {
-                    Text("Card").font(.system(size: 16))
+                    Text("Card").font(.system(size: 18))
                 }
 
                 Section {
@@ -100,7 +100,7 @@ struct CardEditView: View {
                     field("Issuer / bank", $issuer)
                     field("Barcode / QR", $barcode)
                 } header: {
-                    Text("Details").font(.system(size: 16))
+                    Text("Details").font(.system(size: 18))
                 }
 
                 Section {
@@ -108,7 +108,7 @@ struct CardEditView: View {
                         .font(.system(size: 18))
                         .frame(minHeight: 80)
                 } header: {
-                    Text("Notes").font(.system(size: 16))
+                    Text("Notes").font(.system(size: 18))
                 }
             }
             #if os(macOS)
@@ -204,7 +204,7 @@ struct CardEditView: View {
                             .contentShape(Rectangle())
                             .onTapGesture { fullScreenImage = attachedImages[index] }
                         Text(index == 0 ? "Front" : (index == 1 ? "Back" : "Photo \(index + 1)"))
-                            .font(.system(size: 12))
+                            .font(.system(size: 18))
                             .foregroundStyle(.secondary)
                         Button(role: .destructive) { attachedImages.remove(at: index) } label: {
                             Image(systemName: "trash").font(.system(size: 13))
@@ -236,7 +236,7 @@ struct CardEditView: View {
     /// button — scanning is the primary action above and it also fills the fields.
     private var addPhotoButtons: some View {
         HStack(spacing: 28) {
-            Text("or add a photo:").font(.system(size: 13)).foregroundStyle(.secondary)
+            Text("or add a photo:").font(.system(size: 18)).foregroundStyle(.secondary)
             #if os(iOS)
             captureButton("Camera", "camera") { activeSheet = .camera }
             #endif
@@ -279,7 +279,7 @@ struct CardEditView: View {
                     Text(isReading ? "Reading…" : "Scan Card")
                         .font(.system(size: 17, weight: .semibold))
                     Text("Front & back — fills the fields for you")
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .font(.system(size: 18)).foregroundStyle(.secondary)
                 }
                 Spacer()
             }
