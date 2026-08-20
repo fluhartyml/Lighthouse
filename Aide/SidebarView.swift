@@ -16,6 +16,11 @@ struct SidebarView: View {
     @Binding var showSettings: Bool
     @Binding var columnVisibility: NavigationSplitViewVisibility
     @Binding var showResetVaultConfirm: Bool
+    /// Opens the master photo library, which is deliberately NOT a row in the
+    /// folder list (Michael, 2026-08-19): a person handed an unlocked phone
+    /// should not stumble into every photo in the vault. A menu item is not
+    /// something you stumble into; a permanent button is.
+    @Binding var showPhotoLibrary: Bool
     @Environment(\.modelContext) private var modelContext
     @Environment(VaultLock.self) private var vaultLock
     @State private var editingFolder: Folder?
@@ -59,7 +64,10 @@ struct SidebarView: View {
 
     private var folderList: some View {
         List(selection: $selectedFolder) {
-            ForEach(folders) { folder in
+            // The master photo library is a storage layer, not a place you visit.
+            // It never appears here; it is reached from the overflow menu, behind
+            // its own Face ID prompt.
+            ForEach(folders.filter { $0.template != .photos }) { folder in
                 Label {
                     HStack {
                         Text(folder.name)
@@ -176,6 +184,18 @@ struct SidebarView: View {
                 showAbout = true
             } label: {
                 Label("About", systemImage: "info.circle")
+            }
+            // Face ID again, even inside an already-unlocked vault (Michael):
+            // this is the surface he most wants protected, so handing someone an
+            // unlocked phone still does not expose it.
+            Button {
+                Task {
+                    if await BiometricAuthenticator.authenticate(reason: "Open All Photos") {
+                        showPhotoLibrary = true
+                    }
+                }
+            } label: {
+                Label("All Photos", systemImage: "photo.on.rectangle.angled")
             }
             Button {
                 Task {

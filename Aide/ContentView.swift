@@ -31,6 +31,7 @@ struct VaultTabView: View {
     // The reset button + dialog are DEBUG-gated; the state is always declared so
     // SidebarView's binding stays valid in release builds.
     @State private var showResetVaultConfirm = false
+    @State private var showPhotoLibrary = false
 
     var body: some View {
         // Two-column split: folders sidebar + a content column that pushes the
@@ -46,7 +47,8 @@ struct VaultTabView: View {
                 showAbout: $showAbout,
                 showSettings: $showSettings,
                 columnVisibility: $columnVisibility,
-                showResetVaultConfirm: $showResetVaultConfirm
+                showResetVaultConfirm: $showResetVaultConfirm,
+                showPhotoLibrary: $showPhotoLibrary
             )
             // Give the folders column enough width that names like "Photos"/"Notes"
             // don't truncate.
@@ -84,6 +86,18 @@ struct VaultTabView: View {
                 // Jump to the tapped source entry.
                 selectedFolder = item.folder
                 selectedItem = item
+            }
+        }
+        .sheet(isPresented: $showPhotoLibrary) {
+            // The master library, reached only from the "..." menu and only after
+            // Face ID. Everything else about it is unchanged.
+            NavigationStack {
+                MediaLibraryView(folder: MasterPhotoLibrary.master(in: modelContext))
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Done") { showPhotoLibrary = false }
+                        }
+                    }
             }
         }
         .sheet(isPresented: $showAddFolder) {
