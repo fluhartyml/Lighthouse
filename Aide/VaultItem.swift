@@ -47,6 +47,32 @@ final class VaultItem {
     /// falls back to the retained-backup blobs. Additive/defaulted for CloudKit.
     var usesPhotoReferences: Bool = false
 
+    /// This record's ordered NOTE references (notes live once in the master; records
+    /// point at them, never hold them). JSON [uuidString], CloudKit-safe, and
+    /// deliberately the same shape as `assetIDs` above — Michael asked for notes to
+    /// work like the photo vault, so they are stored the way photos are stored.
+    var noteIDsJSON: String = ""
+
+    var noteIDs: [UUID] {
+        get {
+            guard let data = noteIDsJSON.data(using: .utf8),
+                  let arr = try? JSONDecoder().decode([String].self, from: data)
+            else { return [] }
+            return arr.compactMap(UUID.init)
+        }
+        set {
+            noteIDsJSON = (try? JSONEncoder().encode(newValue.map(\.uuidString)))
+                .flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        }
+    }
+
+    /// Set once this record's note text has moved to the reference model. While
+    /// false the legacy `notes` string is the source of truth; once true `noteIDs`
+    /// is — even when empty — so a record whose notes were all deleted never falls
+    /// back to the retained original text. Same contract as `usesPhotoReferences`,
+    /// for the same reason. Additive/defaulted for CloudKit.
+    var usesNoteReferences: Bool = false
+
     /// Vertical framing of the header image (the first attachment) within its
     /// banner: 0 = show the top, 0.5 = centered, 1 = show the bottom. Lets a tall
     /// portrait photo be panned so the right part lands in the banner.
@@ -345,5 +371,88 @@ extension VaultItem {
         if assetIDs.isEmpty { assetIDs.append(id) } else { assetIDs[0] = id }
         headerVerticalBias = 0.5
         dateModified = Date()
+    }
+}
+
+// MARK: - Notes via the master library (references, not copies)
+//
+// Michael, 2026-08-20: "notes should work like a vault." So notes are stored the
+// way photos are stored — once in the master, referenced from wherever they
+// appear — and these helpers are the single way any surface reads or writes them.
+//
+// Legacy records still carrying their `notes` string migrate lazily the first time
+// they are read, exactly like the photo blobs above: the original string is
+// retained, unread, as a backup, and `usesNoteReferences` means it is never
+// displayed again. Nothing is re-typed and nothing is lost.
+extension VaultItem {
+    /// True when this record reads its notes from master references rather than
+    /// the legacy inline string.
+    var isOnNoteReferences: Bool { usesNoteReferences || !noteIDs.isEmpty }
+
+    /// Ordered notes for display, resolved from an in-memory Note list (pass a
+    /// `@Query` of Note). Records not yet migrated resolve to nothing here — call
+    /// `adoptNoteReferences` first, which every surface does on appear.
+    func notes(resolvedFrom pool: [Note]) -> [Note] {
+        guard isOnNoteReferences else { return [] }
+        let byID = Dictionary(pool.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return noteIDs.compactMap { byID[$0] }
+    }
+
+    /// The words that describe where a note written on this record came from —
+    /// "Roberts Wilmer · Medical". Shown on every row of the master list so a note
+    /// is never a piece of loose text with no home.
+    var noteOriginLabel: String {
+        let who = filingName.isEmpty ? (title.isEmpty ? "Untitled" : title) : filingName
+        guard let home = folder?.name, !home.isEmpty else { return who }
+        return "\(who) · \(home)"
+    }
+
+    /// Move this record's legacy note string into the master ONCE and switch to
+    /// references. Idempotent, and safe to call on every appear.
+    func adoptNoteReferences(in context: ModelContext) {
+        guard !usesNoteReferences else { return }
+        let carried = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        if noteIDs.isEmpty, !carried.isEmpty {
+            let note = MasterNoteLibrary.store(body: notes,
+                                               origin: noteOriginLabel,
+                                               originIcon: folder?.iconName ?? "note.text",
+                                               in: context)
+            noteIDs = [note.id]
+        }
+        usesNoteReferences = true
+    }
+
+    /// Write a new note on this record and reference it here.
+    @discardableResult
+    func appendNote(title: String = "", body: String, in context: ModelContext) -> Note {
+        adoptNoteReferences(in: context)
+        let note = MasterNoteLibrary.store(title: title,
+                                           body: body,
+                                           origin: noteOriginLabel,
+                                           originIcon: folder?.iconName ?? "note.text",
+                                           in: context)
+        noteIDs.append(note.id)
+        dateModified = Date()
+        return note
+    }
+
+    /// The record's FIRST note — what the Notes area types into, so the sheet still
+    /// opens straight into typing (Michael, 2026-08-20: "as it is and does now").
+    /// Created on the first keystroke, never before, so an untouched record does not
+    /// accumulate empty notes.
+    func primaryNote(in context: ModelContext, creatingIfNeeded create: Bool) -> Note? {
+        adoptNoteReferences(in: context)
+        if let existing = MasterNoteLibrary.notes(for: noteIDs, in: context).first { return existing }
+        guard create else { return nil }
+        return appendNote(body: "", in: context)
+    }
+
+    /// Drop a note from this record. The note itself only dies when nothing points
+    /// at it any more — the photo rule, unchanged. Returns true if it was deleted.
+    @discardableResult
+    func removeNote(_ noteID: UUID, in context: ModelContext) -> Bool {
+        let gone = MasterNoteLibrary.removeReference(noteID, from: self, in: context)
+        dateModified = Date()
+        return gone
     }
 }

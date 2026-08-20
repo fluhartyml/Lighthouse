@@ -25,6 +25,10 @@ struct AideApp: App {
             VaultItem.self,
             MediaAsset.self,
             VaultMetadata.self,
+            // Notes became real records on 2026-08-20 ("notes should work like a
+            // vault"). Purely additive and every property is defaulted, so this
+            // migrates a live CloudKit store without a versioned schema.
+            Note.self,
         ])
         // Sync across the user's devices via CloudKit, using the container
         // declared in the entitlement (iCloud.com.lighthouse.aide).
