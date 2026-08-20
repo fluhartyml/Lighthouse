@@ -52,6 +52,9 @@ struct ItemDetailView: View {
     @State private var createdContact: VaultItem?
     @State private var contactShareFile: ShareableFile?
     @State private var isReadingContact = false
+    /// A capture waiting on the read-it-too offer.
+    @State private var offeringToRead = false
+    @State private var capturedForReading: [Data] = []
     @State private var showHoursScanner = false
     @State private var showHoursLibrary = false
     @State private var hoursLibraryItem: PhotosPickerItem?
@@ -277,13 +280,33 @@ struct ItemDetailView: View {
         .fullScreenCover(isPresented: $showCamera) {
             CameraCaptureView { data in
                 item.appendPhoto(data, in: modelContext)
+                offerToRead([data])
             }
             .ignoresSafeArea()
         }
         .sheet(isPresented: $showScanner) {
             DocumentScannerView { pages in
                 item.appendPhotos(pages, in: modelContext)
+                offerToRead(pages)
             }
+        }
+        // EVERY CAPTURE PRODUCES AN ARTIFACT. SOME ARTIFACTS CAN BE READ. YOU KEEP
+        // THE ARTIFACT, THE READING, OR BOTH — Michael, 2026-08-20, on being asked
+        // whether Scan should file the pages or extract the text: "it should give
+        // you the option of both though."
+        //
+        // The artifact is already kept before this asks, unconditionally. Reading
+        // is the offer, and declining costs nothing because the pages are still
+        // there to read later. That ordering is the same rule his failed
+        // transcription taught: never make the irreplaceable thing wait on the
+        // derived one.
+        .confirmationDialog("Read the text into this note?",
+                            isPresented: $offeringToRead,
+                            titleVisibility: .visible) {
+            Button("Read It") { readCapturedText() }
+            Button("Just Keep the Image", role: .cancel) { capturedForReading = [] }
+        } message: {
+            Text("The image is already saved either way. Reading adds whatever words are in it to the note below.")
         }
         #endif
         // Add-to-list picker and header picker. Presented-style pickers open more
@@ -1072,6 +1095,38 @@ struct ItemDetailView: View {
                 fillContact(name: heur.name ?? "", phone: heur.phone ?? "",
                             email: heur.email ?? "", address: heur.address ?? "")
             }
+        }
+    }
+
+    /// Offer to read a just-captured image, having already kept it.
+    private func offerToRead(_ images: [Data]) {
+        guard !images.isEmpty else { return }
+        capturedForReading = images
+        offeringToRead = true
+    }
+
+    /// Append whatever words are in the captured images to this record's note.
+    /// Appends rather than replaces — a capture must never overwrite something the
+    /// user wrote themselves.
+    private func readCapturedText() {
+        let images = capturedForReading
+        capturedForReading = []
+        guard !images.isEmpty else { return }
+        Task {
+            var found: [String] = []
+            for image in images {
+                if let card = await CardTextRecognizer.recognize(from: image) {
+                    let text = card.lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !text.isEmpty { found.append(text) }
+                }
+            }
+            guard !found.isEmpty else { return }
+            let read = found.joined(separator: "\n\n")
+            if let note = item.primaryNote(in: modelContext, creatingIfNeeded: true) {
+                note.body = note.body.isEmpty ? read : note.body + "\n\n" + read
+                note.dateModified = Date()
+            }
+            item.dateModified = Date()
         }
     }
 
