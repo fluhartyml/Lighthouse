@@ -492,11 +492,23 @@ struct ContactEditView: View {
             isBusiness = false
             name = full.isEmpty ? org : full
         }
-        if c.isKeyAvailable(CNContactPhoneNumbersKey), let p = c.phoneNumbers.first {
-            phone = p.value.stringValue
+        // Not `.first` — Apple Contacts holds these in whatever order they were
+        // added, so the first phone is often an SMS shortcode and the first email
+        // a no-reply address. Ask the same rule the full card uses (main → work →
+        // the most complete-looking value) so the two halves of a card agree.
+        if c.isKeyAvailable(CNContactPhoneNumbersKey), !c.phoneNumbers.isEmpty {
+            let labels = c.phoneNumbers.map { ContactCardService.readableLabel($0.label, fallback: "phone") }
+            let values = c.phoneNumbers.map { $0.value.stringValue }
+            if let i = ContactCardService.preferredIndex(labels: labels, values: values, pinned: "") {
+                phone = values[i]
+            }
         }
-        if c.isKeyAvailable(CNContactEmailAddressesKey), let e = c.emailAddresses.first {
-            email = e.value as String
+        if c.isKeyAvailable(CNContactEmailAddressesKey), !c.emailAddresses.isEmpty {
+            let labels = c.emailAddresses.map { ContactCardService.readableLabel($0.label, fallback: "email") }
+            let values = c.emailAddresses.map { $0.value as String }
+            if let i = ContactCardService.preferredIndex(labels: labels, values: values, pinned: "") {
+                email = values[i]
+            }
         }
         if c.isKeyAvailable(CNContactPostalAddressesKey), let postal = c.postalAddresses.first?.value {
             address = CNPostalAddressFormatter.string(from: postal, style: .mailingAddress)

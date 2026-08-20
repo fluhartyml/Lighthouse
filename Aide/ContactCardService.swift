@@ -106,18 +106,31 @@ enum ContactCardService {
     /// So prefer, in order: a `main` label, then `work`, then the most complete
     /// looking value, then simply the first. A pinned value always wins.
     static func preferredIndex(in rows: [ContactDetailRow], pinned: String) -> Int? {
-        guard !rows.isEmpty else { return nil }
+        preferredIndex(labels: rows.map(\.label), values: rows.map(\.value), pinned: pinned)
+    }
+
+    /// The same choice, made from raw labels and values.
+    ///
+    /// IMPORT USES THIS TOO, and that is the whole point. Michael found the two
+    /// halves of a card disagreeing (2026-08-20): his doctor's card read `329674`
+    /// — an SMS shortcode — in the Phone field, while the full card below it
+    /// correctly showed the office line. Import was taking `phoneNumbers.first`,
+    /// which is whatever order Apple Contacts happens to hold, while only the
+    /// display path knew the rule. One function now, so a card cannot contradict
+    /// itself again.
+    static func preferredIndex(labels: [String], values: [String], pinned: String) -> Int? {
+        guard !values.isEmpty else { return nil }
         let trimmedPin = pinned.trimmingCharacters(in: .whitespaces)
-        if !trimmedPin.isEmpty,
-           let i = rows.firstIndex(where: { $0.value == trimmedPin }) { return i }
-        if let i = rows.firstIndex(where: { $0.label.lowercased() == "main" }) { return i }
-        if let i = rows.firstIndex(where: { $0.label.lowercased() == "work" }) { return i }
+        if !trimmedPin.isEmpty, let i = values.firstIndex(of: trimmedPin) { return i }
+        let lowered = labels.map { $0.lowercased() }
+        if let i = lowered.firstIndex(of: "main") { return i }
+        if let i = lowered.firstIndex(of: "work") { return i }
         // "Most complete looking" = most digits for a phone, longest for anything
-        // else. A five-digit shortcode loses to a real ten-digit number.
-        let scored = rows.enumerated().max { a, b in
-            let da = a.element.value.filter(\.isNumber).count
-            let db = b.element.value.filter(\.isNumber).count
-            return da == db ? a.element.value.count < b.element.value.count : da < db
+        // else. A six-digit shortcode loses to a real ten-digit number.
+        let scored = values.enumerated().max { a, b in
+            let da = a.element.filter(\.isNumber).count
+            let db = b.element.filter(\.isNumber).count
+            return da == db ? a.element.count < b.element.count : da < db
         }
         return scored?.offset ?? 0
     }
