@@ -872,7 +872,14 @@ struct ItemDetailView: View {
             // what the contact is — Michael files a friend under their own name
             // while keeping "target" (where he met them) as the company.
             contactField("Company", text: $item.contactCompanyName, systemImage: "building.2")
-            contactField("Person", text: $item.contactPersonName, systemImage: "person")
+            // Apple Contacts often carries the company in BOTH the name and the
+            // organisation field, so showing each blindly prints the same line
+            // twice. While reading, only show Person when it says something the
+            // Company line does not; editing always shows both so it stays fixable.
+            if isEditing || !item.contactPersonName.trimmingCharacters(in: .whitespaces).isEmpty
+                && item.contactPersonName.caseInsensitiveCompare(item.contactCompanyName) != .orderedSame {
+                contactField("Person", text: $item.contactPersonName, systemImage: "person")
+            }
 
             Picker("File under", selection: $item.isBusinessContact) {
                 Text("Person").tag(false)
@@ -899,7 +906,10 @@ struct ItemDetailView: View {
                 hideable("contactHours") {
                     VStack(alignment: .leading, spacing: 6) {
                         contactField("Hours", text: $item.contactHours, systemImage: "clock")
-                        hoursFillControl
+                        // "Fill Hours from photo" is a way to POPULATE the field, so
+                        // it belongs with editing. It was showing on a read-only card
+                        // whose Hours row was already hidden for being empty.
+                        if isEditing { hoursFillControl }
                     }
                 }
             } else {
