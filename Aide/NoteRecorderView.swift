@@ -279,8 +279,17 @@ struct NoteRecorderView: View {
         note.audioDurationSeconds = captured
         note.transcriptError = ""
         note.dateModified = Date()
+        // SAVE IMMEDIATELY, do not wait for SwiftData's autosave. Michael pressed
+        // Done and found the note empty with no recording on it — and the window
+        // between writing these fields and an autosave that may never come is one
+        // of the few ways that can happen. The audio is the irreplaceable half; it
+        // does not get to depend on a timer.
+        try? modelContext.save()
         status = "Audio saved (\(formatted(captured)))."
 
+        // Nothing should still be moving after stop. A meter that keeps sweeping
+        // is the app saying "I am listening" when it is not.
+        recorder.stopMonitoring()
         isTranscribing = true
         Task {
             defer { isTranscribing = false }
@@ -309,11 +318,19 @@ struct NoteRecorderView: View {
                 note.detectedSpeakers = laid.speakers
                 if note.body.isEmpty { note.body = laid.text }
                 note.dateModified = Date()
+                try? modelContext.save()
                 status = laid.text.isEmpty
                     ? "Audio saved, but no speech was recognised."
                     : "Done. Transcript is on the note."
+                // GO BACK TO THE NOTE. Michael: "if it has text in memory to put in
+                // the note it should close and go to the note and not hang waiting
+                // for the user to press done." He is right — finishing is an event
+                // the app knows about, and sitting on a recording screen with a
+                // live meter after the work is done tells him nothing happened.
+                dismiss()
             } catch {
                 note.transcriptError = error.localizedDescription
+                try? modelContext.save()
                 status = "Audio saved. Transcript failed — you can try again later."
             }
         }

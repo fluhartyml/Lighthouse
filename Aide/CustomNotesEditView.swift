@@ -334,7 +334,9 @@ struct CustomNotesEditView: View {
     /// a save step has to catch afterwards.
     private func startRecording() {
         let item = persist()
-        recordingNote = item.primaryNote(in: modelContext, creatingIfNeeded: true)
+        let note = item.primaryNote(in: modelContext, creatingIfNeeded: true)
+        try? modelContext.save()   // on disk before the recorder opens
+        recordingNote = note
     }
     #endif
 }

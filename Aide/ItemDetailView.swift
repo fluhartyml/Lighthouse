@@ -1109,7 +1109,13 @@ struct ItemDetailView: View {
     /// Open the recorder against this record's note, creating the note first if it
     /// does not exist yet — the note exists the moment you hit record.
     private func startTranscribing() {
-        transcribingNote = item.primaryNote(in: modelContext, creatingIfNeeded: true)
+        let note = item.primaryNote(in: modelContext, creatingIfNeeded: true)
+        // Commit the note before the recorder opens. "The note exists the moment
+        // you hit record" only means something if it exists on DISK — otherwise the
+        // recording still has nowhere guaranteed to land, which is the failure this
+        // whole design was built to remove.
+        try? modelContext.save()
+        transcribingNote = note
     }
     #endif
 
