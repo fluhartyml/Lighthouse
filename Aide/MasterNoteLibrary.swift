@@ -72,6 +72,9 @@ enum MasterNoteLibrary {
         item.noteIDs.removeAll { $0 == noteID }
         guard referenceCount(of: noteID, in: context) == 0 else { return false }
         if let note = notes(for: [noteID], in: context).first {
+            if !note.audioFileName.isEmpty {
+                NoteAudioStore.delete(fileName: note.audioFileName)
+            }
             context.delete(note)
         }
         return true
@@ -82,6 +85,12 @@ enum MasterNoteLibrary {
     /// the real delete rather than an unfiling.
     static func delete(_ note: Note, in context: ModelContext) {
         let id = note.id
+        // Take the recording with it. Nothing else can reach that file once the
+        // note is gone, so leaving it behind is a slow leak of the largest thing
+        // this app stores — Michael spotted it by asking what happens to the audio.
+        if !note.audioFileName.isEmpty {
+            NoteAudioStore.delete(fileName: note.audioFileName)
+        }
         for holder in holders(of: id, in: context) {
             holder.noteIDs.removeAll { $0 == id }
             holder.interactions = holder.interactions.map {

@@ -46,7 +46,7 @@ struct CameraCaptureView: View {
                 Spacer()
 
                 Text("Take a photo")
-                    .font(.headline)
+                    .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.bottom, 8)
 

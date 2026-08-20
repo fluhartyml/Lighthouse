@@ -1555,7 +1555,7 @@ private struct PresentCardView: View {
                 }
                 Spacer()
                 Text("Hold up to the scanner")
-                    .font(.subheadline)
+                    .font(.system(size: 18))
                     .foregroundStyle(.secondary)
                     .padding(.bottom, 40)
             }

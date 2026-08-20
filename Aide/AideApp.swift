@@ -84,6 +84,21 @@ struct AideApp: App {
         WindowGroup {
             LockScreenView()
                 .environment(vaultLock)
+                // THE 18pt FLOOR, applied once at the root.
+                //
+                // Michael, 2026-08-20: "all text is supposed to be a minimum
+                // height." Raising every explicit `.font(.system(size:))` was only
+                // half the job — most text in a SwiftUI app sets NO font at all and
+                // silently inherits the 17pt system body, and the semantic styles
+                // are smaller still (.headline 17, .subheadline 15, .caption 12).
+                // Setting the base font here means every unstyled Text, Label,
+                // Button, TextField, List row and Form row starts at 18pt. Anything
+                // that needs to be bigger still says so explicitly and wins.
+                //
+                // His standard since high school English, and it is not a
+                // preference: smaller text is unreadable on his devices, in an app
+                // whose entire purpose is that he can read what is in it.
+                .font(.system(size: 18))
                 .task {
                     // Decide whether to create starter folders based on iCloud's
                     // actual state (after import), not the momentarily-empty store.

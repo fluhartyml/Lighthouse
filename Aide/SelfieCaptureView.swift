@@ -47,7 +47,7 @@ struct SelfieCaptureView: View {
                 Spacer()
 
                 Text("Take a selfie")
-                    .font(.headline)
+                    .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.bottom, 8)
 

@@ -180,7 +180,7 @@ struct ScannerSheet: View {
     var body: some View {
         VStack(spacing: 16) {
             Text("Scan a Document")
-                .font(.headline)
+                .font(.system(size: 18, weight: .semibold))
 
             if model.scanners.isEmpty {
                 Text(model.status)

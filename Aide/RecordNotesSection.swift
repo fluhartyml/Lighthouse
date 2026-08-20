@@ -24,6 +24,7 @@
 
 import SwiftUI
 import SwiftData
+import AVFoundation
 
 struct RecordNotesSection: View {
     @Bindable var item: VaultItem
@@ -187,23 +188,68 @@ private struct NoteRow: View {
 struct NoteAudioBadge: View {
     let note: Note
 
+    @State private var player: AVAudioPlayer?
+    @State private var isPlaying = false
+    @State private var problem = ""
+
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "waveform")
-                .font(.system(size: 18))
-                .foregroundStyle(.tint)
+        HStack(spacing: 12) {
+            // PLAY IT BACK. Michael asked what the app actually does with the
+            // audio, and the honest answer was that it saved it and gave him no
+            // way to hear it. An irreplaceable recording you cannot listen to is
+            // close to useless.
+            Button(action: toggle) {
+                Image(systemName: isPlaying ? "pause.circle.fill" : "play.circle.fill")
+                    .font(.system(size: 40))
+                    .foregroundStyle(.tint)
+            }
+            .buttonStyle(.plain)
+            .disabled(fileURL == nil)
+
             VStack(alignment: .leading, spacing: 2) {
                 Text("Recording · \(minutesSeconds)")
                     .font(.system(size: 18, weight: .semibold))
-                Text(status)
+                Text(problem.isEmpty ? status : problem)
                     .font(.system(size: 18))
-                    .foregroundStyle(note.transcriptError.isEmpty ? Color.secondary : Color.red)
+                    .foregroundStyle(note.transcriptError.isEmpty && problem.isEmpty ? Color.secondary : Color.red)
             }
             Spacer(minLength: 0)
         }
         .padding(10)
         .background(.ultraThinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 12))
+        .onDisappear { stop() }
+    }
+
+    private var fileURL: URL? { NoteAudioStore.url(forFileName: note.audioFileName) }
+
+    private func toggle() {
+        if isPlaying { stop(); return }
+        guard let url = fileURL else {
+            // Says so rather than doing nothing — the lesson from the record button.
+            problem = "The audio file is missing from this device."
+            return
+        }
+        do {
+            #if os(iOS)
+            try AVAudioSession.sharedInstance().setCategory(.playback)
+            try AVAudioSession.sharedInstance().setActive(true)
+            #endif
+            let p = try AVAudioPlayer(contentsOf: url)
+            p.prepareToPlay()
+            p.play()
+            player = p
+            isPlaying = true
+            problem = ""
+        } catch {
+            problem = "Could not play the recording: \(error.localizedDescription)"
+        }
+    }
+
+    private func stop() {
+        player?.stop()
+        player = nil
+        isPlaying = false
     }
 
     private var minutesSeconds: String {
