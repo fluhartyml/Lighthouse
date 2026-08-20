@@ -64,6 +64,36 @@ enum DateKind: String, CaseIterable, Identifiable {
     var isTask: Bool { self == .due }
 }
 
+/// How a dated entry ended (Michael, 2026-08-19).
+///
+/// He removed the need for the app to ASK. Writing a summary infers you were
+/// there — the act of capturing IS the signal — and you can also mark attended
+/// with nothing written, which he named exactly right: "this page intentionally
+/// left blank." Deliberately empty, not accidentally empty.
+///
+/// The third state matters as much as the other two. No summary means UNKNOWN,
+/// never "cancelled": he may have gone and simply written nothing, and asserting
+/// he skipped it would be putting wrong information into a memory aid.
+enum Attendance: String, Codable, CaseIterable, Identifiable {
+    case unknown, attended, cancelled
+
+    var id: String { rawValue }
+    var displayName: String {
+        switch self {
+        case .unknown:   return "Not recorded"
+        case .attended:  return "Attended"
+        case .cancelled: return "Cancelled"
+        }
+    }
+    var iconName: String {
+        switch self {
+        case .unknown:   return "questionmark.circle"
+        case .attended:  return "checkmark.circle.fill"
+        case .cancelled: return "xmark.circle"
+        }
+    }
+}
+
 /// A significant date for a contact (roadmap 010b).
 struct SignificantDate: Codable, Identifiable, Hashable {
     var id = UUID()
@@ -79,10 +109,61 @@ struct SignificantDate: Codable, Identifiable, Hashable {
     // (added 2026-07-11 — Michael wanted per-date lead time).
     var reminderLeadMinutes: Int? = nil
 
+    // MARK: Meeting summary (Michael, 2026-08-19)
+    //
+    // He named the object: a MEETING SUMMARY — one per appointment, holding what
+    // happened plus whatever came with it: notes, scans, photos, and (once the
+    // Transcript Keeper work lands) the recording and its transcript.
+    //
+    // The capture surface opens at the START of the meeting and stays open. HE is
+    // the end signal, so the app never has to guess a duration or fire a prompt
+    // mid-sentence while a doctor is still talking. And an open meeting is NOT a
+    // running microphone — recording stays a separate thing you start and stop —
+    // so leaving one open overnight costs nothing.
+
+    /// Free text written during or after the meeting. Non-empty implies attended.
+    var summary: String = ""
+    /// Photos and scans captured against this meeting: references into the master
+    /// photo library, never copies.
+    var summaryAssetIDsJSON: String = ""
+    /// How it ended. Raw so a future case never breaks existing entries.
+    var attendanceRaw: String = Attendance.unknown.rawValue
+
     /// Typed view of `kindRaw`; unknown/missing values read as `.other`.
     var kind: DateKind {
         get { DateKind(rawValue: kindRaw) ?? .other }
         set { kindRaw = newValue.rawValue }
+    }
+
+    /// Typed view of `attendanceRaw`; unknown/missing reads as `.unknown`.
+    var attendance: Attendance {
+        get { Attendance(rawValue: attendanceRaw) ?? .unknown }
+        set { attendanceRaw = newValue.rawValue }
+    }
+
+    /// The meeting's captured photos, as ordered references into the master.
+    var summaryAssetIDs: [UUID] {
+        get {
+            guard let data = summaryAssetIDsJSON.data(using: .utf8),
+                  let arr = try? JSONDecoder().decode([String].self, from: data)
+            else { return [] }
+            return arr.compactMap { UUID(uuidString: $0) }
+        }
+        set {
+            summaryAssetIDsJSON = (try? JSONEncoder().encode(newValue.map(\.uuidString)))
+                .flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        }
+    }
+
+    /// True once anything has been captured — the signal that he was there.
+    var hasSummary: Bool {
+        !summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !summaryAssetIDs.isEmpty
+    }
+
+    /// What the record actually says about attendance. Writing a summary infers
+    /// attendance, so he never answers a question the app can work out itself.
+    var effectiveAttendance: Attendance {
+        attendance == .unknown && hasSummary ? .attended : attendance
     }
 
     init() {}
@@ -90,7 +171,7 @@ struct SignificantDate: Codable, Identifiable, Hashable {
     // Custom decode so dates saved before `note`/`reminderLeadMinutes` existed still
     // load: synthesized Codable throws `keyNotFound` on a missing key even when the
     // property has a default, which would drop every pre-existing entry.
-    enum CodingKeys: String, CodingKey { case id, kindRaw, label, date, recurring, note, reminderLeadMinutes }
+    enum CodingKeys: String, CodingKey { case id, kindRaw, label, date, recurring, note, reminderLeadMinutes, summary, summaryAssetIDsJSON, attendanceRaw }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id        = try c.decodeIfPresent(UUID.self,   forKey: .id) ?? UUID()
@@ -100,6 +181,9 @@ struct SignificantDate: Codable, Identifiable, Hashable {
         recurring = try c.decodeIfPresent(Bool.self,   forKey: .recurring) ?? true
         note      = try c.decodeIfPresent(String.self, forKey: .note) ?? ""
         reminderLeadMinutes = try c.decodeIfPresent(Int.self, forKey: .reminderLeadMinutes)
+        summary             = try c.decodeIfPresent(String.self, forKey: .summary) ?? ""
+        summaryAssetIDsJSON = try c.decodeIfPresent(String.self, forKey: .summaryAssetIDsJSON) ?? ""
+        attendanceRaw       = try c.decodeIfPresent(String.self, forKey: .attendanceRaw) ?? Attendance.unknown.rawValue
     }
 
     /// The selectable lead-time presets: (display label, minutes-before). `nil`

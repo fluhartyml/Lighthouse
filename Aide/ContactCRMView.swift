@@ -26,6 +26,8 @@ struct ContactCRMView: View {
     @State private var followUpStatus: String?
     /// Calendars this device can write to, loaded once when the block appears.
     @State private var availableCalendars: [EKCalendar] = []
+    /// The dated entry whose meeting summary is open.
+    @State private var summaryFor: SignificantDate?
 
     /// The app-wide quick-interaction tags (editable in Settings), read from the
     /// CloudKit-synced marker so they persist across reinstall and devices.
@@ -36,6 +38,15 @@ struct ContactCRMView: View {
             followUpBlock
             interactionBlock
             datesBlock
+        }
+        .sheet(item: $summaryFor) { entry in
+            MeetingSummaryView(contactName: item.filingName, value: entry) { updated in
+                var list = item.significantDates
+                if let idx = list.firstIndex(where: { $0.id == updated.id }) {
+                    list[idx] = updated
+                    item.significantDates = list
+                }
+            }
         }
         .task {
             if availableCalendars.isEmpty {
@@ -305,12 +316,27 @@ struct ContactCRMView: View {
                             if !d.note.isEmpty {
                                 Text(d.note).font(.system(size: 16))
                             }
+                            if d.kind == .appointment, d.effectiveAttendance != .unknown {
+                                Label(d.effectiveAttendance.displayName,
+                                      systemImage: d.effectiveAttendance.iconName)
+                                    .font(.system(size: 15, weight: .medium))
+                                    .foregroundStyle(d.effectiveAttendance == .attended ? .green : .secondary)
+                            }
                             if let reminder = d.reminderDescription {
                                 Label(reminder, systemImage: "bell.fill")
                                     .font(.system(size: 15)).foregroundStyle(.blue)
                             }
                         }
                         Spacer()
+                        // Appointments carry a meeting summary — what came out of
+                        // it, captured on the appointment itself.
+                        if d.kind == .appointment {
+                            Button { summaryFor = d } label: {
+                                Image(systemName: d.hasSummary ? "text.document.fill" : "square.and.pencil")
+                                    .font(.system(size: 19))
+                            }
+                            .buttonStyle(.plain)
+                        }
                         Button { Task { await addDateToCalendar(d) } } label: {
                             Image(systemName: "calendar.badge.plus").font(.system(size: 19))
                         }
