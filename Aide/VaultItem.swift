@@ -411,6 +411,9 @@ extension VaultItem {
     /// references. Idempotent, and safe to call on every appear.
     func adoptNoteReferences(in context: ModelContext) {
         guard !usesNoteReferences else { return }
+        let who = filingName.isEmpty ? (title.isEmpty ? "Untitled" : title) : filingName
+
+        // 1. The record's own note box.
         let carried = notes.trimmingCharacters(in: .whitespacesAndNewlines)
         if noteIDs.isEmpty, !carried.isEmpty {
             let note = MasterNoteLibrary.store(body: notes,
@@ -419,6 +422,36 @@ extension VaultItem {
                                                in: context)
             noteIDs = [note.id]
         }
+
+        // 2. The jottings buried inside logged interactions — the ones Michael
+        // could only reach by opening a contact and scrolling. They become real
+        // notes owned by the interaction, so they surface in the master list while
+        // staying attached to the thing they were written on.
+        interactions = interactions.map { logged in
+            var i = logged
+            let text = i.note.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard i.noteID == nil, !text.isEmpty else { return i }
+            let note = MasterNoteLibrary.store(body: i.note,
+                                               origin: "\(who) · logged \(i.label ?? i.type)",
+                                               originIcon: i.iconName ?? "bubble.left",
+                                               in: context)
+            i.noteID = note.id
+            return i
+        }
+
+        // 3. And the ones on dated entries.
+        significantDates = significantDates.map { dated in
+            var d = dated
+            let text = d.note.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard d.noteID == nil, !text.isEmpty else { return d }
+            let note = MasterNoteLibrary.store(body: d.note,
+                                               origin: "\(who) · \(d.kind.displayName)",
+                                               originIcon: d.kind.iconName,
+                                               in: context)
+            d.noteID = note.id
+            return d
+        }
+
         usesNoteReferences = true
     }
 

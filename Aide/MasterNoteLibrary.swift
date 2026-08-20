@@ -41,9 +41,18 @@ enum MasterNoteLibrary {
 
     /// Every record that points at this note. The basis of reference counting, and
     /// of telling the user where a note will disappear from before it does.
+    ///
+    /// A note can be pointed at three ways, and ALL THREE have to count or the
+    /// counting lies: a record's own note list, a logged interaction, or a dated
+    /// entry. Missing one would mean a note still in use getting deleted as an
+    /// orphan — the exact "destruction at a distance" the counting exists to stop.
     static func holders(of noteID: UUID, in context: ModelContext) -> [VaultItem] {
         let all = (try? context.fetch(FetchDescriptor<VaultItem>())) ?? []
-        return all.filter { $0.noteIDs.contains(noteID) }
+        return all.filter { item in
+            item.noteIDs.contains(noteID)
+                || item.interactions.contains { $0.noteID == noteID }
+                || item.significantDates.contains { $0.noteID == noteID }
+        }
     }
 
     /// How many records point at this note.
@@ -75,6 +84,12 @@ enum MasterNoteLibrary {
         let id = note.id
         for holder in holders(of: id, in: context) {
             holder.noteIDs.removeAll { $0 == id }
+            holder.interactions = holder.interactions.map {
+                var i = $0; if i.noteID == id { i.noteID = nil }; return i
+            }
+            holder.significantDates = holder.significantDates.map {
+                var d = $0; if d.noteID == id { d.noteID = nil }; return d
+            }
         }
         context.delete(note)
     }

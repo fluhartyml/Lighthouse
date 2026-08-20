@@ -16,7 +16,18 @@ struct Interaction: Codable, Identifiable, Hashable {
     var id = UUID()
     var date = Date()
     var type: String = "call"   // call · text · email · met · other
+    /// The jotting typed onto this interaction.
+    ///
+    /// KEPT, but no longer the truth. Since 2026-08-20 a note is a real record
+    /// living once in the master, and `noteID` points at it. This string stays as
+    /// the pre-migration value and as the CloudKit-safe fallback for an entry that
+    /// has not been read since — never edited once `noteID` is set, so the two can
+    /// not drift. Michael locked that an interaction's note "should become a note
+    /// record" on 2026-08-19.
     var note: String = ""
+    /// The real note this interaction points at, once migrated. Optional and
+    /// defaulted, so every entry written before today keeps decoding.
+    var noteID: UUID? = nil
     // Frozen snapshot of the quick tag's label + icon, captured when the tag is
     // later edited or deleted, so a logged interaction keeps how it looked at
     // the time — editing/deleting a tag must NOT rewrite past log entries
@@ -104,6 +115,10 @@ struct SignificantDate: Codable, Identifiable, Hashable {
     var date = Date()           // carries time as well as day (Michael, 2026-07-11)
     var recurring: Bool = true  // birthdays/anniversaries repeat yearly
     var note: String = ""       // optional description (added 2026-07-11)
+    /// The real note this dated entry points at, once migrated (2026-08-20). Same
+    /// contract as Interaction.noteID: the string above is the pre-migration value
+    /// and is never edited once this is set.
+    var noteID: UUID? = nil
     // Local-notification lead time, in MINUTES BEFORE the date/time. nil = no
     // reminder; 0 = notify at the moment it arrives. Scheduled via NotificationService
     // (added 2026-07-11 — Michael wanted per-date lead time).
