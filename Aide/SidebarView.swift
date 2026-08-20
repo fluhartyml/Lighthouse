@@ -21,6 +21,8 @@ struct SidebarView: View {
     /// should not stumble into every photo in the vault. A menu item is not
     /// something you stumble into; a permanent button is.
     @Binding var showPhotoLibrary: Bool
+    /// Opens the one-time duplicate sweep over the contacts already in the vault.
+    @Binding var showDuplicateReview: Bool
     @Environment(\.modelContext) private var modelContext
     @Environment(VaultLock.self) private var vaultLock
     @State private var editingFolder: Folder?
@@ -196,6 +198,11 @@ struct SidebarView: View {
                 }
             } label: {
                 Label("All Photos", systemImage: "photo.on.rectangle.angled")
+            }
+            Button {
+                showDuplicateReview = true
+            } label: {
+                Label("Find Duplicates", systemImage: "person.2.slash")
             }
             Button {
                 Task {

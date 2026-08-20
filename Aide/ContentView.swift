@@ -32,6 +32,7 @@ struct VaultTabView: View {
     // SidebarView's binding stays valid in release builds.
     @State private var showResetVaultConfirm = false
     @State private var showPhotoLibrary = false
+    @State private var showDuplicateReview = false
 
     var body: some View {
         // Two-column split: folders sidebar + a content column that pushes the
@@ -48,7 +49,8 @@ struct VaultTabView: View {
                 showSettings: $showSettings,
                 columnVisibility: $columnVisibility,
                 showResetVaultConfirm: $showResetVaultConfirm,
-                showPhotoLibrary: $showPhotoLibrary
+                showPhotoLibrary: $showPhotoLibrary,
+                showDuplicateReview: $showDuplicateReview
             )
             // Give the folders column enough width that names like "Photos"/"Notes"
             // don't truncate.
@@ -88,6 +90,7 @@ struct VaultTabView: View {
                 selectedItem = item
             }
         }
+        .sheet(isPresented: $showDuplicateReview) { DuplicateReviewView() }
         .sheet(isPresented: $showPhotoLibrary) {
             // The master library, reached only from the "..." menu and only after
             // Face ID. Everything else about it is unchanged.
