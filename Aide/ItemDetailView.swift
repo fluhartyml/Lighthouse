@@ -867,11 +867,23 @@ struct ItemDetailView: View {
                 .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(.secondary)
 
-            Picker("Type", selection: $item.isBusinessContact) {
+            // The two names, and the toggle that decides which one this contact
+            // FILES under. Person/Business is a filing choice, not a claim about
+            // what the contact is — Michael files a friend under their own name
+            // while keeping "target" (where he met them) as the company.
+            contactField("Company", text: $item.contactCompanyName, systemImage: "building.2")
+            contactField("Person", text: $item.contactPersonName, systemImage: "person")
+
+            Picker("File under", selection: $item.isBusinessContact) {
                 Text("Person").tag(false)
                 Text("Business").tag(true)
             }
             .pickerStyle(.segmented)
+            if isEditing {
+                Text("Chooses which name this card is listed and sorted under.")
+                    .font(.system(size: 15))
+                    .foregroundStyle(.tertiary)
+            }
 
             hideable("contactPhone") { contactField("Phone", text: $item.contactPhone, systemImage: "phone") }
             hideable("contactEmail") { contactField("Email", text: $item.contactEmail, systemImage: "envelope") }
@@ -938,6 +950,10 @@ struct ItemDetailView: View {
             .padding(.top, 4)
             #endif
         }
+        // Existing cards fix themselves quietly: fill the two name fields from
+        // the vCard already stored on the record, only where they are still
+        // empty. Lazy, like the photo-reference migration — no migration pass.
+        .onAppear { item.backfillNamesFromVCardIfNeeded() }
     }
 
     #if os(iOS)

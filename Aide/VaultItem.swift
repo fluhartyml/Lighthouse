@@ -7,6 +7,7 @@
 
 import Foundation
 import SwiftData
+import Contacts   // CNContact parsing is cross-platform; only ContactsUI is iOS-only
 
 @Model
 final class VaultItem {
@@ -74,10 +75,27 @@ final class VaultItem {
     /// share/add-to-Contacts actions). Defaulted for CloudKit.
     var isContact: Bool = false
 
-    /// True when the contact is a BUSINESS/organization rather than a person.
-    /// Drives which contact fields show: a business gets Website + Hours; a
-    /// person gets a Relationship label. The `title` holds the person's name or
-    /// the company name accordingly. All defaulted for CloudKit.
+    /// A contact carries TWO names, not one (Michael, 2026-08-19). Until now there
+    /// was only `title`, holding whichever name the vCard import happened to put
+    /// there — a practice on one card, a person on the next. That single missing
+    /// field is the root cause of BOTH the "card shows the office, not the doctor"
+    /// bug and the "Person/Business toggle does nothing" bug: the toggle had
+    /// nothing to switch between. Both defaulted for CloudKit; both are filled
+    /// from the stored vCard, which already carries them.
+    var contactPersonName: String = ""
+    var contactCompanyName: String = ""
+
+    /// Which name this contact FILES under — the sort key and the name shown on
+    /// top. `true` = file under the company, `false` = file under the person.
+    ///
+    /// This is a filing choice, NOT a statement about what the contact *is*, and
+    /// it must stay in the user's hands: Michael puts *where he met someone* in
+    /// the company field ("neighbor", "facebook", "target") and still files them
+    /// under their own name. A toggle derived from "is the company field filled?"
+    /// could never express that.
+    ///
+    /// Also drives which extra fields show: a business gets Website + Hours; a
+    /// person gets a Relationship label. Defaulted for CloudKit.
     var isBusinessContact: Bool = false
     var contactWebsite: String = ""
     var contactHours: String = ""
@@ -91,6 +109,67 @@ final class VaultItem {
     /// verbatim so it lands back in Apple Contacts identically. Empty for a
     /// hand-typed contact. Defaulted for CloudKit.
     var contactVCard: String = ""
+
+    /// The name this contact files and sorts under, honouring `isBusinessContact`.
+    /// Falls back through the other name and then `title`, so a card is never
+    /// nameless however it was created.
+    var filingName: String {
+        let primary = isBusinessContact ? contactCompanyName : contactPersonName
+        let secondary = isBusinessContact ? contactPersonName : contactCompanyName
+        for candidate in [primary, secondary, title] where !candidate.trimmingCharacters(in: .whitespaces).isEmpty {
+            return candidate
+        }
+        return title
+    }
+
+    /// The name shown UNDER the filing name, as context. Empty when there is no
+    /// second name, or when it would just repeat the first.
+    var secondaryName: String {
+        let secondary = isBusinessContact ? contactPersonName : contactCompanyName
+        let trimmed = secondary.trimmingCharacters(in: .whitespaces)
+        return trimmed == filingName.trimmingCharacters(in: .whitespaces) ? "" : trimmed
+    }
+
+    /// The person name and the company name a stored vCard carries, as a pair.
+    /// A vCard has always held both separately — the app simply never read them
+    /// out, which is why one card ends up titled with a practice and the next
+    /// with a person. Lives here rather than in ContactCardService because that
+    /// file is iOS-only (ContactsUI is UIKit); CNContact parsing works on both.
+    static func names(fromVCard vcard: String) -> (person: String, company: String)? {
+        guard let data = vcard.data(using: .utf8),
+              let c = (try? CNContactVCardSerialization.contacts(with: data))?.first
+        else { return nil }
+        var person = ""
+        if c.isKeyAvailable(CNContactGivenNameKey) || c.isKeyAvailable(CNContactFamilyNameKey) {
+            person = [c.givenName, c.middleName, c.familyName]
+                .filter { !$0.isEmpty }
+                .joined(separator: " ")
+        }
+        var company = ""
+        if c.isKeyAvailable(CNContactOrganizationNameKey) { company = c.organizationName }
+        return (person.trimmingCharacters(in: .whitespaces),
+                company.trimmingCharacters(in: .whitespaces))
+    }
+
+    /// Fill the two name fields from the vCard this record already stores, but
+    /// ONLY where they are still empty — never overwrite something the user typed.
+    /// Called when a contact is opened, so existing cards fix themselves quietly
+    /// instead of needing a migration pass (the same lazy approach the photo
+    /// references use). Returns true if anything changed.
+    @discardableResult
+    func backfillNamesFromVCardIfNeeded() -> Bool {
+        guard !contactVCard.isEmpty,
+              contactPersonName.isEmpty || contactCompanyName.isEmpty,
+              let parsed = VaultItem.names(fromVCard: contactVCard) else { return false }
+        var changed = false
+        if contactPersonName.isEmpty, !parsed.person.isEmpty {
+            contactPersonName = parsed.person; changed = true
+        }
+        if contactCompanyName.isEmpty, !parsed.company.isEmpty {
+            contactCompanyName = parsed.company; changed = true
+        }
+        return changed
+    }
 
     /// True when this item is a payment/membership/ID card (drives the card UI).
     /// The card name is the item's `title`, the PIN reuses `pin`, and photos use
