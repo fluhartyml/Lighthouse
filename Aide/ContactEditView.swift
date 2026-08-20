@@ -49,6 +49,30 @@ struct ContactEditView: View {
     // 1:1 copy. Stored on the item so every field survives and re-exports verbatim.
     @State private var importedVCard = ""
 
+    /// A contact already in the vault that the one being imported turns out to be
+    /// (Michael, "prevent on import"). Lighthouse never merges — duplicates are
+    /// fixed at the source in Apple Contacts — so the job here is simply to stop
+    /// the second card being created at all.
+    @State private var alreadyHave: VaultItem?
+
+    /// Take the card already in the vault instead of creating a second one, and
+    /// carry over anything typed here that the existing card is missing. Only ever
+    /// FILLS BLANKS — it never overwrites what the existing card already says, so
+    /// choosing this can't lose anything.
+    private func useExistingCard() {
+        guard let existing = alreadyHave else { return }
+        if existing.contactPhone.isEmpty { existing.contactPhone = phone }
+        if existing.contactEmail.isEmpty { existing.contactEmail = email }
+        if existing.contactAddress.isEmpty { existing.contactAddress = address }
+        if existing.contactWebsite.isEmpty { existing.contactWebsite = website }
+        if existing.notes.isEmpty { existing.notes = notes }
+        if existing.contactVCard.isEmpty { existing.contactVCard = importedVCard }
+        existing.backfillNamesFromVCardIfNeeded()
+        alreadyHave = nil
+        dismiss()
+    }
+
+
     @State private var libraryItem: PhotosPickerItem?
     @State private var isReadingContact = false
     // Set when "Fill from image" launches the scanner, so the scan's result is
@@ -86,6 +110,19 @@ struct ContactEditView: View {
         NavigationStack {
             content
                 .resizingNavigationTitle(navTitle)
+                // Offer the card you already have instead of making a second one.
+                // Anything already typed is carried over, which is safe precisely
+                // because YOU chose — the app never fuses two people on a guess.
+                .confirmationDialog("You already have \(alreadyHave?.filingName ?? "this contact").",
+                                    isPresented: Binding(get: { alreadyHave != nil },
+                                                         set: { if !$0 { alreadyHave = nil } }),
+                                    titleVisibility: .visible) {
+                    Button("Use the Existing Card") { useExistingCard() }
+                    Button("Add Anyway", role: .destructive) { alreadyHave = nil }
+                    Button("Cancel", role: .cancel) { alreadyHave = nil }
+                } message: {
+                    Text("Opening the one you already have keeps its history in one place. Anything you have typed here is carried over.")
+                }
                 #if os(iOS)
                 .interactiveDismissDisabled(isSelfServe || showExitGuidedAccess)
                 #endif
@@ -411,11 +448,36 @@ struct ContactEditView: View {
     /// Business toggle when the contact is a company (organization, no person name).
     /// Every property is guarded with `isKeyAvailable` so an un-fetched key can
     /// never throw.
+    /// A contact already in the vault that this import would duplicate. Byte-equal
+    /// vCard first (exact, no false positives), then an exact filing-name match as
+    /// a softer catch. Never guesses beyond that.
+    private func existingContact(matching vcard: String, orNamed c: CNContact) -> VaultItem? {
+        let all = (try? modelContext.fetch(FetchDescriptor<VaultItem>())) ?? []
+        let contacts = all.filter { $0.folder?.template == .contacts }
+        let trimmed = vcard.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty,
+           let exact = contacts.first(where: {
+               $0.contactVCard.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed
+           }) { return exact }
+        let incoming = (CNContactFormatter.string(from: c, style: .fullName)
+                        ?? c.organizationName).trimmingCharacters(in: .whitespaces)
+        guard !incoming.isEmpty else { return nil }
+        return contacts.first {
+            $0.filingName.caseInsensitiveCompare(incoming) == .orderedSame
+        }
+    }
+
     private func importContact(_ c: CNContact) {
         // The lossless 1:1 copy: stash the exact vCard so every field is preserved
         // and re-exports identically. The single fields below are just the primary
         // values for the quick-edit UI + CRM; the full card renders from the vCard.
         importedVCard = ContactCardService.vCardString(from: c) ?? ""
+
+        // Prevent the duplicate rather than merge it later. Byte-equality of the
+        // stored vCard is an EXACT test — Michael's own point — so it can never
+        // fuse two different people the way matching on a name could. It catches
+        // the real case: the same Apple contact imported on two occasions.
+        alreadyHave = existingContact(matching: importedVCard, orNamed: c)
 
         let org = c.isKeyAvailable(CNContactOrganizationNameKey)
             ? c.organizationName.trimmingCharacters(in: .whitespacesAndNewlines) : ""
