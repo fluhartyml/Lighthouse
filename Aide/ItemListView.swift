@@ -44,9 +44,21 @@ struct ItemListView: View {
         // Journal sorts by each entry's OWN date+time (newest first) so editing
         // an old entry never bumps it; every other folder sorts by last-modified.
         let source = folder.items ?? []
-        let items = folder.template == .journal
-            ? source.sorted { $0.journalDate > $1.journalDate }
-            : source.sorted { $0.dateModified > $1.dateModified }
+        let items: [VaultItem]
+        switch folder.template {
+        case .journal:
+            items = source.sorted { $0.journalDate > $1.journalDate }
+        case .contacts:
+            // A CRM folder is a roster, so it reads alphabetically — and each card
+            // files under whichever name its Person/Business toggle chose. That
+            // toggle IS the alphabetising choice (Michael, 2026-08-19); sorting by
+            // last-modified made the list unscannable.
+            items = source.sorted {
+                $0.filingName.localizedCaseInsensitiveCompare($1.filingName) == .orderedAscending
+            }
+        default:
+            items = source.sorted { $0.dateModified > $1.dateModified }
+        }
         if searchText.isEmpty {
             return items
         }
@@ -327,8 +339,16 @@ struct ItemListView: View {
             #endif
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(item.title)
+                // A contact leads with the name it FILES under; the other name
+                // sits beneath as context (Urology over Roberts Wilmer, or a
+                // friend's name over "target"). Everything else just shows title.
+                Text(folder.template == .contacts ? item.filingName : item.title)
                     .font(.system(size: 20, weight: .semibold))
+                if folder.template == .contacts, !item.secondaryName.isEmpty {
+                    Text(item.secondaryName)
+                        .font(.system(size: 16))
+                        .foregroundStyle(.secondary)
+                }
 
                 HStack(spacing: 8) {
                     if !photos.isEmpty {
