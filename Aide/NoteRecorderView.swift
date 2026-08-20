@@ -85,11 +85,11 @@ struct NoteRecorderView: View {
             if recorder.isSessionActive {
                 HStack(spacing: 8) {
                     Circle()
-                        .fill(recorder.isCapturing ? Color.red : Color.orange)
+                        .fill(recorder.isCapturing ? Color.red : Color.green)
                         .frame(width: 14, height: 14)
                     Text(recorder.isCapturing ? "Recording" : "Listening…")
                         .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(recorder.isCapturing ? Color.red : Color.orange)
+                        .foregroundStyle(recorder.isCapturing ? Color.red : Color.green)
                 }
             } else if isTranscribing {
                 HStack(spacing: 8) {
@@ -133,7 +133,7 @@ struct NoteRecorderView: View {
                 Image(systemName: "speaker.fill")
                     .foregroundStyle(.secondary).font(.system(size: 13))
                 Slider(value: $recorder.threshold, in: 0.05...0.8)
-                    .tint(.orange)
+                    .tint(.green)
                 Image(systemName: "speaker.wave.3.fill")
                     .foregroundStyle(.secondary).font(.system(size: 13))
             }
@@ -144,8 +144,16 @@ struct NoteRecorderView: View {
         }
     }
 
+    /// RED MEANS RECORDING, GREEN MEANS NOT. Michael, 2026-08-20: "it should be
+    /// red while recording and green when not orange almost looks red."
+    ///
+    /// The original app used orange for the idle state, and he is right that it is
+    /// the wrong choice — red and orange are the two hardest colours to tell apart
+    /// at a glance, and this indicator's entire job is to be unmistakable, both for
+    /// him and for the person sitting across the desk who can see the screen.
+    /// Red against green cannot be misread.
     private var levelColor: Color {
-        recorder.currentLevel > recorder.threshold ? .red : .orange
+        recorder.currentLevel > recorder.threshold ? .red : .green
     }
 
     private var durations: some View {
