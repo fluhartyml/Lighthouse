@@ -46,7 +46,17 @@ struct NoteRecorderView: View {
     @State private var recorder = NoteAudioRecorder()
     @State private var isTranscribing = false
     @State private var status = ""
-    @State private var expectedSpeakers = 2
+    /// DEFAULTS TO ONE. Michael, 2026-08-20: "default probably should be one unless
+    /// if two records only one person."
+    ///
+    /// His own test proved it minutes earlier. He recorded himself alone with the
+    /// default at two, and the diarizer duly split him into two voices — because
+    /// asking for two clusters when there is one voice FORCES a split. One is both
+    /// the commoner case (a note to yourself) and the safer failure: set it too low
+    /// and you get an undifferentiated transcript, which is merely less useful. Set
+    /// it too high and the app invents a second person who was never in the room,
+    /// which is wrong information in a memory aid.
+    @State private var expectedSpeakers = 1
 
     var body: some View {
         NavigationStack {
@@ -280,12 +290,16 @@ struct NoteRecorderView: View {
 
                 var spans: [SpeakerSpan] = []
                 #if canImport(FluidAudio)
+                // One voice needs no separating, and running the diarizer anyway is
+                // the only way to get a split that should not exist.
+                if expectedSpeakers > 1 {
                 do {
                     status = "Separating speakers…"
                     spans = try await NoteDiarizationService.diarize(fileAt: url,
                                                                      expectedSpeakers: expectedSpeakers)
                 } catch {
                     note.transcriptError = "Speakers could not be separated: \(error.localizedDescription)"
+                }
                 }
                 #endif
 
