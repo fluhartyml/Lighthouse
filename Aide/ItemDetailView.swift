@@ -33,6 +33,9 @@ struct ItemDetailView: View {
     /// brings them all back so there is somewhere to type.
     @State private var isEditing = false
 
+    /// Whether the folded-away identifiers on the full contact card are showing.
+    @State private var showAllContactRows = false
+
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var headerPhoto: PhotosPickerItem?
     @State private var showLibraryPicker = false
@@ -972,8 +975,15 @@ struct ItemDetailView: View {
     /// stored vCard. Only appears for contacts pulled in from Apple Contacts.
     @ViewBuilder
     private var fullContactCard: some View {
-        let rows = item.contactVCard.isEmpty ? [] : ContactCardService.detailRows(fromVCard: item.contactVCard)
-        if !rows.isEmpty {
+        let allRows = item.contactVCard.isEmpty ? [] : ContactCardService.detailRows(fromVCard: item.contactVCard)
+        // One phone and one email up front; the rest fold away behind a caret.
+        // Nothing is discarded — the shortcodes and no-reply addresses are doing
+        // caller-ID work and still export back identically.
+        let split = ContactCardService.splitRows(allRows,
+                                                 pinnedPhone: item.contactPreferredPhone,
+                                                 pinnedEmail: item.contactPreferredEmail)
+        let rows = showAllContactRows ? split.shown + split.hidden : split.shown
+        if !allRows.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Full contact card")
                     .font(.system(size: 16, weight: .semibold))
@@ -994,6 +1004,20 @@ struct ItemDetailView: View {
                         }
                         Spacer(minLength: 0)
                     }
+                }
+                if !split.hidden.isEmpty {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) { showAllContactRows.toggle() }
+                    } label: {
+                        Label(showAllContactRows
+                                ? "Hide the other \(split.hidden.count)"
+                                : "Show \(split.hidden.count) more",
+                              systemImage: showAllContactRows ? "chevron.up" : "chevron.down")
+                            .font(.system(size: 17, weight: .medium))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.tint)
+                    .padding(.top, 2)
                 }
                 Text("Imported from Apple Contacts — every field preserved, and it exports back identically.")
                     .font(.system(size: 15))

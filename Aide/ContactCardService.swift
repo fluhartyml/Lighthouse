@@ -93,6 +93,59 @@ enum ContactCardService {
         return contacts.first
     }
 
+    /// Which row of a group deserves the one visible slot.
+    ///
+    /// Apple Contacts accumulates identifiers for years, so a practice ends up
+    /// with a dozen phone numbers: the line you actually dial, plus every SMS
+    /// shortcode that ever texted an appointment reminder. Those shortcodes are
+    /// kept deliberately — they are what makes a reminder text arrive showing the
+    /// practice's name and photo — so nothing is deleted, it is only folded away.
+    ///
+    /// The label already carries the meaning, which is Michael's own observation
+    /// from Apple's label picker: mobile / home / work / school / main / fax / …
+    /// So prefer, in order: a `main` label, then `work`, then the most complete
+    /// looking value, then simply the first. A pinned value always wins.
+    static func preferredIndex(in rows: [ContactDetailRow], pinned: String) -> Int? {
+        guard !rows.isEmpty else { return nil }
+        let trimmedPin = pinned.trimmingCharacters(in: .whitespaces)
+        if !trimmedPin.isEmpty,
+           let i = rows.firstIndex(where: { $0.value == trimmedPin }) { return i }
+        if let i = rows.firstIndex(where: { $0.label.lowercased() == "main" }) { return i }
+        if let i = rows.firstIndex(where: { $0.label.lowercased() == "work" }) { return i }
+        // "Most complete looking" = most digits for a phone, longest for anything
+        // else. A five-digit shortcode loses to a real ten-digit number.
+        let scored = rows.enumerated().max { a, b in
+            let da = a.element.value.filter(\.isNumber).count
+            let db = b.element.value.filter(\.isNumber).count
+            return da == db ? a.element.value.count < b.element.value.count : da < db
+        }
+        return scored?.offset ?? 0
+    }
+
+    /// Split rows into the ones worth showing up front and the ones to fold away.
+    /// Only the crowded, repeating kinds get folded — phones and emails. Everything
+    /// else (company, title, address, birthday …) always shows.
+    static func splitRows(_ rows: [ContactDetailRow],
+                          pinnedPhone: String,
+                          pinnedEmail: String) -> (shown: [ContactDetailRow], hidden: [ContactDetailRow]) {
+        let phoneImage = "phone"
+        let mailImage = "envelope"
+        var shown: [ContactDetailRow] = []
+        var hidden: [ContactDetailRow] = []
+        let phones = rows.filter { $0.systemImage == phoneImage }
+        let emails = rows.filter { $0.systemImage == mailImage }
+        let keepPhone = preferredIndex(in: phones, pinned: pinnedPhone).map { phones[$0].id }
+        let keepEmail = preferredIndex(in: emails, pinned: pinnedEmail).map { emails[$0].id }
+        for row in rows {
+            switch row.systemImage {
+            case phoneImage: (row.id == keepPhone ? { shown.append(row) } : { hidden.append(row) })()
+            case mailImage:  (row.id == keepEmail ? { shown.append(row) } : { hidden.append(row) })()
+            default: shown.append(row)
+            }
+        }
+        return (shown, hidden)
+    }
+
     /// Every human-meaningful field of a stored vCard, ordered for display. Each
     /// property is `isKeyAvailable`-guarded so a key the vCard didn't carry can
     /// never throw. Multi-value fields (all phones/emails/addresses/URLs) are each

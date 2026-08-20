@@ -110,6 +110,15 @@ final class VaultItem {
     /// hand-typed contact. Defaulted for CloudKit.
     var contactVCard: String = ""
 
+    /// The phone number and email the user pinned as this card's primary, if any.
+    /// Empty means "use the automatic pick" (see ContactCardService.preferredIndex).
+    /// Michael's cards carry a dozen identifiers each — SMS shortcodes and no-reply
+    /// addresses that are deliberately kept, because a text from that service then
+    /// shows the practice's name and photo instead of an anonymous number. They are
+    /// never deleted, only folded away. Defaulted for CloudKit.
+    var contactPreferredPhone: String = ""
+    var contactPreferredEmail: String = ""
+
     /// The name this contact files and sorts under, honouring `isBusinessContact`.
     /// Falls back through the other name and then `title`, so a card is never
     /// nameless however it was created.
