@@ -11,6 +11,7 @@
 
 #if os(iOS)
 import SwiftUI
+import SwiftData
 
 /// The complete imported Apple Contacts card — every phone, email and address
 /// with its label, plus birthday, job, company and URLs — rendered read-only
@@ -23,7 +24,7 @@ import SwiftUI
 /// when those services text him — so they are kept, hidden, and never
 /// auto-cleaned. The card still exports back identically.
 struct FullContactCardView: View {
-    let item: VaultItem
+    @Bindable var item: VaultItem
 
     /// Whether the folded-away identifiers are showing.
     @State private var showAllRows = false
@@ -41,6 +42,7 @@ struct FullContactCardView: View {
                     .foregroundStyle(.secondary)
                 ForEach(rows) { row in
                     ContactDetailRowView(row: row)
+                        .contextMenu { promoteButton(for: row) }
                 }
                 if !split.hidden.isEmpty {
                     Button {
@@ -66,6 +68,42 @@ struct FullContactCardView: View {
             .background(.ultraThinMaterial)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .padding(.top, 4)
+        }
+    }
+
+    /// Promote a folded-away identifier to the one shown up front.
+    ///
+    /// Michael asked the obvious real-world question (2026-08-20): if the app
+    /// picked the wrong number, how does he fix it? The preference rule guesses
+    /// well but it is still a guess, and his own card proves it can be wrong.
+    /// Choosing here pins the value AND writes it to the card's own Phone/Email
+    /// field, so the two halves stay in agreement rather than drifting apart —
+    /// which was the bug that started this.
+    @ViewBuilder
+    private func promoteButton(for row: ContactDetailRow) -> some View {
+        switch row.systemImage {
+        case "phone":
+            if item.contactPreferredPhone != row.value {
+                Button {
+                    item.contactPreferredPhone = row.value
+                    item.contactPhone = row.value
+                    item.dateModified = Date()
+                } label: {
+                    Label("Use as the main number", systemImage: "phone.badge.checkmark")
+                }
+            }
+        case "envelope":
+            if item.contactPreferredEmail != row.value {
+                Button {
+                    item.contactPreferredEmail = row.value
+                    item.contactEmail = row.value
+                    item.dateModified = Date()
+                } label: {
+                    Label("Use as the main email", systemImage: "envelope.badge")
+                }
+            }
+        default:
+            EmptyView()
         }
     }
 }
