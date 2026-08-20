@@ -258,9 +258,12 @@ struct AddToContactsView: UIViewControllerRepresentable {
 /// Apple Contacts INTO the vault. Needs no Contacts permission — the picker runs
 /// out of process and hands back only the single contact the user taps.
 struct ContactPickerView: UIViewControllerRepresentable {
+    /// One contact tapped — fills the edit sheet so it can be reviewed first.
     var onPick: (CNContact) -> Void
+    /// Several contacts selected at once — added straight to the folder.
+    var onPickMany: ([CNContact]) -> Void
 
-    func makeCoordinator() -> Coordinator { Coordinator(onPick: onPick) }
+    func makeCoordinator() -> Coordinator { Coordinator(onPick: onPick, onPickMany: onPickMany) }
 
     func makeUIViewController(context: Context) -> CNContactPickerViewController {
         let picker = CNContactPickerViewController()
@@ -270,11 +273,27 @@ struct ContactPickerView: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: CNContactPickerViewController, context: Context) {}
 
+    /// Michael asked to pick several people at once rather than one at a time
+    /// (2026-08-20, and it was in his bug folder as "Select multiple"). Apple hands
+    /// this over for free: implementing the PLURAL delegate method is what puts
+    /// CNContactPickerViewController into multi-select mode, with its own Done
+    /// button. Keeping the singular method too means tapping one person still goes
+    /// straight through to the edit sheet, unchanged.
     final class Coordinator: NSObject, CNContactPickerDelegate {
         let onPick: (CNContact) -> Void
-        init(onPick: @escaping (CNContact) -> Void) { self.onPick = onPick }
+        let onPickMany: ([CNContact]) -> Void
+        init(onPick: @escaping (CNContact) -> Void, onPickMany: @escaping ([CNContact]) -> Void) {
+            self.onPick = onPick
+            self.onPickMany = onPickMany
+        }
+
         func contactPicker(_ picker: CNContactPickerViewController, didSelect contact: CNContact) {
             onPick(contact)
+        }
+
+        func contactPicker(_ picker: CNContactPickerViewController, didSelect contacts: [CNContact]) {
+            if contacts.count == 1, let only = contacts.first { onPick(only) }
+            else { onPickMany(contacts) }
         }
     }
 }

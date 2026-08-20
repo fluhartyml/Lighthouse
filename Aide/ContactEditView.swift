@@ -54,6 +54,8 @@ struct ContactEditView: View {
     /// fixed at the source in Apple Contacts — so the job here is simply to stop
     /// the second card being created at all.
     @State private var alreadyHave: VaultItem?
+    /// Result of a multi-contact import, shown once rather than prompting per person.
+    @State private var bulkImportSummary: String?
 
     /// Take the card already in the vault instead of creating a second one, and
     /// carry over anything typed here that the existing card is missing. Only ever
@@ -123,6 +125,15 @@ struct ContactEditView: View {
                 } message: {
                     Text("Opening the one you already have keeps its history in one place. Anything you have typed here is carried over.")
                 }
+                // A multi-contact import reports once and closes, rather than
+                // prompting per person. The cards are already saved by this point.
+                .alert("Contacts Imported",
+                       isPresented: Binding(get: { bulkImportSummary != nil },
+                                            set: { if !$0 { bulkImportSummary = nil } })) {
+                    Button("OK") { bulkImportSummary = nil; dismiss() }
+                } message: {
+                    Text(bulkImportSummary ?? "")
+                }
                 #if os(iOS)
                 .interactiveDismissDisabled(isSelfServe || showExitGuidedAccess)
                 #endif
@@ -179,7 +190,8 @@ struct ContactEditView: View {
                             saveSelfieToMedia(data)
                         }
                     case .contactPicker:
-                        ContactPickerView { importContact($0) }
+                        ContactPickerView(onPick: { importContact($0) },
+                                          onPickMany: { importMany($0) })
                     }
                 }
                 #else
@@ -465,6 +477,87 @@ struct ContactEditView: View {
         return contacts.first {
             $0.filingName.caseInsensitiveCompare(incoming) == .orderedSame
         }
+    }
+
+    /// Several people picked at once — added straight to the folder.
+    ///
+    /// Michael asked for this (2026-08-20; it was in his bug folder as "Select
+    /// multiple"). Stopping to show an edit sheet for each of five people would be
+    /// worse than simply adding them, so a multi-pick skips the form entirely and
+    /// he edits any card afterwards. Picking ONE is untouched and still opens the
+    /// form.
+    ///
+    /// Prevent-on-import still applies, but silently: a person already in the vault
+    /// is skipped rather than prompting five times in a row. The summary says how
+    /// many were added and how many were already there, so nothing happens without
+    /// being reported.
+    private func importMany(_ contacts: [CNContact]) {
+        var added = 0
+        var skipped = 0
+        for c in contacts {
+            let vcard = ContactCardService.vCardString(from: c) ?? ""
+            if existingContact(matching: vcard, orNamed: c) != nil { skipped += 1; continue }
+            makeCard(from: c, vcard: vcard)
+            added += 1
+        }
+        bulkImportSummary = summaryText(added: added, skipped: skipped)
+    }
+
+    /// Build one contact card straight from an Apple contact, using the same
+    /// choices `importContact` makes — including the main-line rule, so a card
+    /// created this way can't disagree with one created through the form.
+    private func makeCard(from c: CNContact, vcard: String) {
+        let org = c.isKeyAvailable(CNContactOrganizationNameKey)
+            ? c.organizationName.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        var full = ""
+        if c.areKeysAvailable([CNContactFormatter.descriptorForRequiredKeys(for: .fullName)]) {
+            full = CNContactFormatter.string(from: c, style: .fullName) ?? ""
+        }
+        let filesUnderCompany = full.isEmpty && !org.isEmpty
+        let title = filesUnderCompany ? org : (full.isEmpty ? org : full)
+
+        let item = VaultItem(title: title.isEmpty ? "Untitled" : title, notes: "", folder: folder)
+        item.isContact = true
+        item.isBusinessContact = filesUnderCompany
+        item.contactVCard = vcard
+
+        if c.isKeyAvailable(CNContactPhoneNumbersKey), !c.phoneNumbers.isEmpty {
+            let labels = c.phoneNumbers.map { ContactCardService.readableLabel($0.label, fallback: "phone") }
+            let values = c.phoneNumbers.map { $0.value.stringValue }
+            if let i = ContactCardService.preferredIndex(labels: labels, values: values, pinned: "") {
+                item.contactPhone = values[i]
+            }
+        }
+        if c.isKeyAvailable(CNContactEmailAddressesKey), !c.emailAddresses.isEmpty {
+            let labels = c.emailAddresses.map { ContactCardService.readableLabel($0.label, fallback: "email") }
+            let values = c.emailAddresses.map { $0.value as String }
+            if let i = ContactCardService.preferredIndex(labels: labels, values: values, pinned: "") {
+                item.contactEmail = values[i]
+            }
+        }
+        if c.isKeyAvailable(CNContactPostalAddressesKey), let postal = c.postalAddresses.first?.value {
+            item.contactAddress = CNPostalAddressFormatter.string(from: postal, style: .mailingAddress)
+                .replacingOccurrences(of: "\n", with: ", ")
+        }
+        if c.isKeyAvailable(CNContactUrlAddressesKey), let url = c.urlAddresses.first {
+            item.contactWebsite = url.value as String
+        }
+        modelContext.insert(item)
+        item.backfillNamesFromVCardIfNeeded()
+
+        // The contact's own photo becomes the card's header, same as a single import.
+        if c.isKeyAvailable(CNContactImageDataKey), let img = c.imageData {
+            item.appendPhotos([img], in: modelContext)
+        } else if c.isKeyAvailable(CNContactThumbnailImageDataKey), let thumb = c.thumbnailImageData {
+            item.appendPhotos([thumb], in: modelContext)
+        }
+    }
+
+    private func summaryText(added: Int, skipped: Int) -> String {
+        let a = added == 1 ? "1 contact added" : "\(added) contacts added"
+        guard skipped > 0 else { return a }
+        let s = skipped == 1 ? "1 was already in your vault" : "\(skipped) were already in your vault"
+        return "\(a). \(s)."
     }
 
     private func importContact(_ c: CNContact) {
