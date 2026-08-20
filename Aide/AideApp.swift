@@ -39,6 +39,7 @@ struct AideApp: App {
             sharedModelContainer = try ModelContainer(for: schema, configurations: [cloudConfiguration])
             cloudKitAvailable = true
             print("☁️ [Lighthouse] CloudKit ModelContainer initialized — sync is ON (container iCloud.com.lighthouse.aide).")
+            print("🔖 [Lighthouse] Build \(Self.buildStamp())")
         } catch {
             // Fail-safe: if CloudKit mirroring can't start (no iCloud account,
             // container not yet provisioned, offline first launch), fall back to
@@ -57,6 +58,22 @@ struct AideApp: App {
                 fatalError("Could not create ModelContainer: \(error)")
             }
         }
+    }
+
+    /// When this binary was actually built.
+    ///
+    /// Added 2026-08-20 after several rounds of "is that fix even on your phone?"
+    /// cost more time than the fixes did. Michael pastes the launch console
+    /// anyway, so stamping the build there answers it without either of us
+    /// guessing. Read from the executable's own modification date, so it needs no
+    /// build-phase script and no version bumping to stay honest.
+    private static func buildStamp() -> String {
+        guard let exe = Bundle.main.executableURL,
+              let attrs = try? FileManager.default.attributesOfItem(atPath: exe.path),
+              let built = attrs[.modificationDate] as? Date else { return "unknown" }
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd HH:mm"
+        return f.string(from: built)
     }
 
     var body: some Scene {
