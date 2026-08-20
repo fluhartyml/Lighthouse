@@ -27,7 +27,6 @@ struct CustomNotesEditView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
-    @State private var pin = ""
     @State private var notes = ""
     @State private var attachedImages: [Data] = []
     @State private var hasLoadedInitial = false
@@ -64,15 +63,13 @@ struct CustomNotesEditView: View {
                     Text("Note").font(.system(size: 16))
                 }
 
-                Section {
-                    TextField("PIN, code, or password", text: $pin)
-                        .font(.system(size: 20, design: .monospaced))
-                } header: {
-                    Text("PIN / Code (optional)").font(.system(size: 16))
-                } footer: {
-                    Text("Leave blank for a plain note; fill it to store a coded thing.")
-                        .font(.system(size: 13))
-                }
+                // PIN / Code used to sit here. Michael took it off the note sheet on
+                // 2026-08-20: "remove it from notes because its not needed." A code
+                // belongs in Codes / Accounts, which exists for exactly that, and
+                // carrying a second way to do it on the generic sheet is the extra
+                // concept he keeps taking out of this app. Nothing is lost — a note
+                // that already carries a code keeps it in the data and the detail
+                // view still surfaces it.
 
                 Section {
                     captureButtons
@@ -281,11 +278,9 @@ struct CustomNotesEditView: View {
             // text into the right fields; otherwise use the plain OCR heuristics.
             if let smart = await CardFieldExtractor.extract(from: card.fullText) {
                 if title.isEmpty, !smart.title.isEmpty { title = smart.title }
-                if pin.isEmpty, !smart.number.isEmpty { pin = smart.number }
                 if notes.isEmpty, !smart.notes.isEmpty { notes = smart.notes }
             } else {
                 if title.isEmpty, let suggested = card.suggestedTitle { title = suggested }
-                if pin.isEmpty, let number = card.suggestedNumber { pin = number }
             }
             // Whatever ran, never leave notes blank when text was read.
             if notes.isEmpty { notes = card.fullText }
@@ -298,7 +293,6 @@ struct CustomNotesEditView: View {
         let newItem = VaultItem(
             title: title.isEmpty ? "Untitled" : title,
             notes: notes,
-            pin: pin,
             folder: folder
         )
         newItem.appendPhotos(attachedImages, in: modelContext)

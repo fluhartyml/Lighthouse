@@ -148,11 +148,15 @@ struct ItemDetailView: View {
                 // PIN / Code — not shown for contacts (no PIN) or cards (the card
                 // section groups its own PIN field).
                 if !isContactItem && !isCardItem && !isCodesItem && !isJournalItem && !isApptItem && !isReceiptItem {
+                    // A note is no longer OFFERED a PIN — Michael took the field off
+                    // the note sheet on 2026-08-20 because Codes / Accounts already
+                    // exists for that. But a note written before today may carry one,
+                    // and silently hiding data is the one thing that must not happen,
+                    // so an existing code is still shown. Nothing new can be added.
                     hideable("pin") {
                         if !item.pin.isEmpty {
                             pinDisplaySection
                         }
-                        pinEditorSection
                     }
                 }
 

@@ -16,6 +16,12 @@ import SwiftData
 import EventKit
 
 struct ContactCRMView: View {
+    /// The logged interaction waiting on a delete confirmation. Michael locked
+    /// (2026-08-19) that deleting an interaction deletes the note written on it —
+    /// "if you delete the interaction the note is deleted after a confimation" —
+    /// so the confirmation is the feature, not politeness.
+    @State private var pendingDelete: Interaction?
+
     @Bindable var item: VaultItem
 
     @Query private var vaultMeta: [VaultMetadata]
@@ -34,6 +40,39 @@ struct ContactCRMView: View {
     private var quickTags: [QuickTag] { QuickTagStore.load(VaultMetadata.quickTagsJSON(from: vaultMeta)) }
 
     var body: some View {
+        crmContent
+            .confirmationDialog("Delete this logged interaction?",
+                                isPresented: Binding(get: { pendingDelete != nil },
+                                                     set: { if !$0 { pendingDelete = nil } }),
+                                titleVisibility: .visible) {
+                Button("Delete", role: .destructive) { confirmDelete() }
+                Button("Cancel", role: .cancel) { pendingDelete = nil }
+            } message: {
+                Text(pendingDelete?.noteID == nil
+                     ? "This removes the entry from the log."
+                     : "The note you wrote on it is deleted with it, unless something else points at that note.")
+            }
+    }
+
+    private func confirmDelete() {
+        guard let entry = pendingDelete else { return }
+        // Drop the note the same way any other holder does, so reference counting
+        // still decides whether the note itself dies — a note shared with another
+        // record survives this.
+        if let noteID = entry.noteID {
+            item.interactions = item.interactions.map {
+                var i = $0; if i.id == entry.id { i.noteID = nil }; return i
+            }
+            if MasterNoteLibrary.referenceCount(of: noteID, in: modelContext) == 0,
+               let note = MasterNoteLibrary.notes(for: [noteID], in: modelContext).first {
+                modelContext.delete(note)
+            }
+        }
+        item.interactions.removeAll { $0.id == entry.id }
+        pendingDelete = nil
+    }
+
+    private var crmContent: some View {
         VStack(alignment: .leading, spacing: 20) {
             followUpBlock
             interactionBlock
@@ -173,7 +212,7 @@ struct ContactCRMView: View {
                         }
                         Spacer()
                         Button(role: .destructive) {
-                            item.interactions.removeAll { $0.id == entry.id }
+                            pendingDelete = entry
                         } label: { Image(systemName: "trash").font(.system(size: 16)) }
                         .buttonStyle(.plain)
                     }
