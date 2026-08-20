@@ -22,6 +22,10 @@ struct VaultTabView: View {
     @Query(sort: \Folder.sortOrder) private var folders: [Folder]
     @State private var selectedFolder: Folder?
     @State private var selectedItem: VaultItem?
+    /// Where the user was standing when the vault locked, so unlocking can put
+    /// them back. Stored as persistent IDs rather than the objects themselves, so
+    /// a record deleted while locked resolves to nil instead of a stale reference.
+    @State private var placeBeforeLock: (folder: PersistentIdentifier?, item: PersistentIdentifier?) = (nil, nil)
     @State private var showAddFolder = false
     @State private var showAbout = false
     @State private var showSettings = false
@@ -144,22 +148,39 @@ struct VaultTabView: View {
         }
 #endif
         // Switching folders drops any pushed item detail so we don't linger on an
-        // item that belongs to the folder we just left.
-        .onChange(of: selectedFolder) { _, _ in
-            selectedItem = nil
+        // item that belongs to the folder we just left — but ONLY if it does. An
+        // item that lives in the folder being selected is exactly what we want to
+        // keep, which is what lets an unlock restore a folder AND the card inside
+        // it without this handler racing in and clearing the card.
+        .onChange(of: selectedFolder) { _, newFolder in
+            if selectedItem?.folder?.persistentModelID != newFolder?.persistentModelID {
+                selectedItem = nil
+            }
         }
         // Changing the auto-lock timeout in Settings re-arms the running window
         // so the new value takes effect immediately (not just on the next unlock).
         .onChange(of: autoLockMinutes) { _, newValue in
             vaultLock.reschedule(forMinutes: newValue)
         }
-        // When protected folders re-lock (timeout fired), eject the user back to
-        // the folder list so nothing sensitive stays on screen mid-view.
+        // Locking clears the screen so nothing sensitive sits behind the lock
+        // screen. Unlocking puts the user back exactly where they were.
+        //
+        // Only the first half existed until 2026-08-20, and Michael hit the
+        // consequence: the vault timed out while he was reading a contact, Face ID
+        // challenged, and he landed on the folder list having lost his place. In a
+        // memory aid that is the wrong direction — remembering where you were is
+        // the entire product. Clearing on lock is still right; it just was never
+        // paired with restoring on unlock. Nothing is weakened: the place is only
+        // restored AFTER a successful authentication.
         .onChange(of: vaultLock.isUnlocked) { _, unlocked in
             if !unlocked {
-                // Whole vault re-locked — eject to the folder list.
+                placeBeforeLock = (selectedFolder?.persistentModelID, selectedItem?.persistentModelID)
                 selectedFolder = nil
                 selectedItem = nil
+            } else {
+                if let id = placeBeforeLock.folder { selectedFolder = modelContext.model(for: id) as? Folder }
+                if let id = placeBeforeLock.item { selectedItem = modelContext.model(for: id) as? VaultItem }
+                placeBeforeLock = (nil, nil)
             }
         }
         // Re-lock protected folders whenever the app leaves the foreground.
