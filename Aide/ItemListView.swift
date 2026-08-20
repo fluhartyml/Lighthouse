@@ -40,6 +40,11 @@ struct ItemListView: View {
     @State private var showScannerSheet = false
     #endif
 
+    /// Which slice of a contacts roster is showing. Resets to All each time the
+    /// folder is opened — a filter that silently persists is a filter that hides
+    /// records from you without saying so.
+    @State private var contactFilter: ContactRosterFilter = .all
+
     var filteredItems: [VaultItem] {
         // Journal sorts by each entry's OWN date+time (newest first) so editing
         // an old entry never bumps it; every other folder sorts by last-modified.
@@ -59,10 +64,16 @@ struct ItemListView: View {
         default:
             items = source.sorted { $0.dateModified > $1.dateModified }
         }
-        if searchText.isEmpty {
-            return items
+        // Person/Business is the filing key, so it is also how the roster reads
+        // two ways (Michael, 2026-08-20). Only contacts folders have the key.
+        var shown = items
+        if folder.template == .contacts {
+            shown = shown.filter { contactFilter.matches($0) }
         }
-        return items.filter {
+        if searchText.isEmpty {
+            return shown
+        }
+        return shown.filter {
             $0.title.localizedCaseInsensitiveContains(searchText) ||
             $0.notes.localizedCaseInsensitiveContains(searchText)
         }
@@ -78,6 +89,11 @@ struct ItemListView: View {
                     .tag(item)
             }
             .onDelete(perform: deleteItems)
+        }
+        .safeAreaInset(edge: .top) {
+            if isContactFolder {
+                ContactFilterBar(selection: $contactFilter)
+            }
         }
         .resizingNavigationTitle(folder.name)
         #if os(macOS)
