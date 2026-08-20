@@ -40,10 +40,10 @@ struct ItemListView: View {
     @State private var showScannerSheet = false
     #endif
 
-    /// Which slice of a contacts roster is showing. Resets to All each time the
+    /// Which slice of a contacts roster is showing. Resets to Both each time the
     /// folder is opened — a filter that silently persists is a filter that hides
     /// records from you without saying so.
-    @State private var contactFilter: ContactRosterFilter = .all
+    @State private var contactFilter: ContactRosterFilter = .both
 
     var filteredItems: [VaultItem] {
         // Journal sorts by each entry's OWN date+time (newest first) so editing

@@ -15,8 +15,8 @@
 //  fight it on every row. An accidental delete is the worst outcome this app can
 //  produce, so the gesture that risks it does not get added.
 //
-//  ALL is kept as a third choice. He asked for two views; dropping "all" would
-//  make a folder holding both kinds unviewable whole, which is what he has today.
+//  BOTH is kept as a third choice, in the middle. He asked for two views; dropping
+//  it would make a folder holding both kinds unviewable whole, which is what he
 //
 //  A separate struct rather than inline view code, for the reason ContactFieldRow
 //  documents: inlining grows ItemListView's generic type, and that is what took
@@ -27,9 +27,17 @@ import SwiftUI
 
 /// Which slice of a contacts folder to show.
 enum ContactRosterFilter: String, CaseIterable, Identifiable {
-    case all = "All"
-    case people = "People"
-    case businesses = "Businesses"
+    // Michael's order, and it is the right one: Person · Both · Business. The
+    // combined view sits in the MIDDLE, so moving left or right goes to one side
+    // or the other and the segmented control reads like what it does.
+    //
+    // The words are the card's own toggle words, not new ones. "Person" and
+    // "Business" already mean something specific in this app — which name a card
+    // files under — so the roster filter borrows that vocabulary rather than
+    // inventing "People"/"Businesses" alongside it.
+    case person = "Person"
+    case both = "Both"
+    case business = "Business"
 
     var id: String { rawValue }
 
@@ -37,9 +45,9 @@ enum ContactRosterFilter: String, CaseIterable, Identifiable {
     /// decides its title and its place in the alphabet.
     func matches(_ item: VaultItem) -> Bool {
         switch self {
-        case .all: return true
-        case .people: return !item.isBusinessContact
-        case .businesses: return item.isBusinessContact
+        case .both: return true
+        case .person: return !item.isBusinessContact
+        case .business: return item.isBusinessContact
         }
     }
 }
