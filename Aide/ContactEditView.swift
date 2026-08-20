@@ -56,6 +56,37 @@ struct ContactEditView: View {
     @State private var alreadyHave: VaultItem?
     /// Result of a multi-contact import, shown once rather than prompting per person.
     @State private var bulkImportSummary: String?
+    #if os(iOS)
+    /// The contact waiting on the duplicate prompt, so "Add Anyway" can still make
+    /// the card now that importing no longer fills in the form first.
+    ///
+    /// Guarded because CNContact is iOS-only here — the fourth time in two days the
+    /// os(iOS) boundary has bitten this fork, and the first time it caught a stored
+    /// property rather than a function or a sheet.
+    @State private var pendingImport: CNContact?
+    #endif
+
+    /// Create the card anyway, for a genuine namesake.
+    ///
+    /// This is a METHOD rather than inline view code on purpose. Referencing
+    /// CNContact from the shared confirmation dialog broke the Mac build — the
+    /// fourth `#if os(iOS)` miss in two days. Keeping every platform-specific move
+    /// behind a call means the view body never has to know which OS it is on.
+    private func addAnyway() {
+        alreadyHave = nil
+        #if os(iOS)
+        guard let c = pendingImport else { return }
+        pendingImport = nil
+        makeCard(from: c, vcard: ContactCardService.vCardString(from: c) ?? "")
+        dismiss()
+        #endif
+    }
+
+    private func clearPendingImport() {
+        #if os(iOS)
+        pendingImport = nil
+        #endif
+    }
 
     /// Take the card already in the vault instead of creating a second one, and
     /// carry over anything typed here that the existing card is missing. Only ever
@@ -119,9 +150,9 @@ struct ContactEditView: View {
                                     isPresented: Binding(get: { alreadyHave != nil },
                                                          set: { if !$0 { alreadyHave = nil } }),
                                     titleVisibility: .visible) {
-                    Button("Use the Existing Card") { useExistingCard() }
-                    Button("Add Anyway", role: .destructive) { alreadyHave = nil }
-                    Button("Cancel", role: .cancel) { alreadyHave = nil }
+                    Button("Use the Existing Card") { clearPendingImport(); useExistingCard() }
+                    Button("Add Anyway", role: .destructive) { addAnyway() }
+                    Button("Cancel", role: .cancel) { alreadyHave = nil; clearPendingImport() }
                 } message: {
                     Text("Opening the one you already have keeps its history in one place. Anything you have typed here is carried over.")
                 }
@@ -560,10 +591,21 @@ struct ContactEditView: View {
         return "\(a). \(s)."
     }
 
+    /// One contact picked from Apple Contacts — becomes a card immediately.
+    ///
+    /// Michael, 2026-08-20: "if you import a single new contact it should go into a
+    /// contact without an edit." It used to pour the contact into this form and
+    /// wait for a Save, which asks him to review a card Apple already knows better
+    /// than he does. Importing is now the same one gesture whether he picks one
+    /// person or ten; the form stays for typing someone in by hand.
+    ///
+    /// Prevent-on-import still gets a say here, because with a single contact there
+    /// is one decision to make rather than five in a row — so a match still asks,
+    /// and "Add Anyway" is still there for a genuine namesake.
     private func importContact(_ c: CNContact) {
         // The lossless 1:1 copy: stash the exact vCard so every field is preserved
-        // and re-exports identically. The single fields below are just the primary
-        // values for the quick-edit UI + CRM; the full card renders from the vCard.
+        // and re-exports identically. The card's primary fields are filled from it
+        // by makeCard; the full card renders from the vCard itself.
         importedVCard = ContactCardService.vCardString(from: c) ?? ""
 
         // Prevent the duplicate rather than merge it later. Byte-equality of the
@@ -571,93 +613,12 @@ struct ContactEditView: View {
         // fuse two different people the way matching on a name could. It catches
         // the real case: the same Apple contact imported on two occasions.
         alreadyHave = existingContact(matching: importedVCard, orNamed: c)
-
-        let org = c.isKeyAvailable(CNContactOrganizationNameKey)
-            ? c.organizationName.trimmingCharacters(in: .whitespacesAndNewlines) : ""
-        var full = ""
-        if c.areKeysAvailable([CNContactFormatter.descriptorForRequiredKeys(for: .fullName)]) {
-            full = CNContactFormatter.string(from: c, style: .fullName) ?? ""
+        if alreadyHave != nil {
+            pendingImport = c          // held until he answers the duplicate prompt
+            return
         }
-        if full.isEmpty, !org.isEmpty {
-            isBusiness = true
-            name = org
-        } else {
-            isBusiness = false
-            name = full.isEmpty ? org : full
-        }
-        // Not `.first` — Apple Contacts holds these in whatever order they were
-        // added, so the first phone is often an SMS shortcode and the first email
-        // a no-reply address. Ask the same rule the full card uses (main → work →
-        // the most complete-looking value) so the two halves of a card agree.
-        if c.isKeyAvailable(CNContactPhoneNumbersKey), !c.phoneNumbers.isEmpty {
-            let labels = c.phoneNumbers.map { ContactCardService.readableLabel($0.label, fallback: "phone") }
-            let values = c.phoneNumbers.map { $0.value.stringValue }
-            if let i = ContactCardService.preferredIndex(labels: labels, values: values, pinned: "") {
-                phone = values[i]
-            }
-        }
-        if c.isKeyAvailable(CNContactEmailAddressesKey), !c.emailAddresses.isEmpty {
-            let labels = c.emailAddresses.map { ContactCardService.readableLabel($0.label, fallback: "email") }
-            let values = c.emailAddresses.map { $0.value as String }
-            if let i = ContactCardService.preferredIndex(labels: labels, values: values, pinned: "") {
-                email = values[i]
-            }
-        }
-        if c.isKeyAvailable(CNContactPostalAddressesKey), let postal = c.postalAddresses.first?.value {
-            address = CNPostalAddressFormatter.string(from: postal, style: .mailingAddress)
-                .replacingOccurrences(of: "\n", with: ", ")
-        }
-        if c.isKeyAvailable(CNContactUrlAddressesKey), let url = c.urlAddresses.first {
-            website = url.value as String
-        }
-        // Pull the contact's photo in as the first attachment (becomes the header).
-        if c.isKeyAvailable(CNContactImageDataKey), let img = c.imageData {
-            attachedImages.insert(img, at: 0)
-        } else if c.isKeyAvailable(CNContactThumbnailImageDataKey), let thumb = c.thumbnailImageData {
-            attachedImages.insert(thumb, at: 0)
-        }
-
-        // Fallback ONLY when the vCard couldn't be serialized (rare): fold the
-        // extra numbers/birthday/job/company into Notes so nothing is silently
-        // dropped. When we have the full vCard (the normal case), the detail view
-        // shows every field, so we skip the Notes dump to keep Notes clean.
-        guard importedVCard.isEmpty else { return }
-        var extras: [String] = []
-        let title = c.isKeyAvailable(CNContactJobTitleKey) ? c.jobTitle : ""
-        let company = (org != name) ? org : ""
-        let role = [title, company].filter { !$0.isEmpty }.joined(separator: " · ")
-        if !role.isEmpty { extras.append(role) }
-        if c.isKeyAvailable(CNContactPhoneNumbersKey) {
-            for p in c.phoneNumbers.dropFirst() {
-                extras.append("Phone (\(contactLabel(p.label))): \(p.value.stringValue)")
-            }
-        }
-        if c.isKeyAvailable(CNContactEmailAddressesKey) {
-            for e in c.emailAddresses.dropFirst() {
-                extras.append("Email (\(contactLabel(e.label))): \(e.value as String)")
-            }
-        }
-        if c.isKeyAvailable(CNContactPostalAddressesKey) {
-            for a in c.postalAddresses.dropFirst() {
-                let s = CNPostalAddressFormatter.string(from: a.value, style: .mailingAddress)
-                    .replacingOccurrences(of: "\n", with: ", ")
-                extras.append("Address (\(contactLabel(a.label))): \(s)")
-            }
-        }
-        if c.isKeyAvailable(CNContactUrlAddressesKey) {
-            for u in c.urlAddresses.dropFirst() {
-                extras.append("Website (\(contactLabel(u.label))): \(u.value as String)")
-            }
-        }
-        if c.isKeyAvailable(CNContactBirthdayKey), let comps = c.birthday, let d = comps.date {
-            let f = DateFormatter()
-            f.dateFormat = (comps.year == nil) ? "MMMM d" : "MMMM d, yyyy"
-            extras.append("Birthday: \(f.string(from: d))")
-        }
-        if !extras.isEmpty {
-            let block = "Imported details:\n" + extras.joined(separator: "\n")
-            notes = notes.isEmpty ? block : notes + "\n\n" + block
-        }
+        makeCard(from: c, vcard: importedVCard)
+        dismiss()
     }
 
     /// Human-readable label for a CNLabeledValue (e.g. "home", "work", "mobile").
