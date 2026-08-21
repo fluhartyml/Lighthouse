@@ -14,6 +14,9 @@ struct LockScreenView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(VaultLock.self) private var vaultLock
     @AppStorage("autoLockMinutes") private var autoLockMinutes = 5
+    /// Mac only, off by default. See AutoLockPolicy for why it exists and why it
+    /// is not on out of the box.
+    @AppStorage(AutoLockPolicy.macStayUnlockedKey) private var macStayUnlocked = false
 
     var body: some View {
         if isUnlocked {
@@ -85,6 +88,7 @@ struct LockScreenView: View {
     private func unlockApp() {
         isUnlocked = true
         authError = nil
-        vaultLock.unlock(forMinutes: autoLockMinutes)
+        vaultLock.unlock(forMinutes: AutoLockPolicy.effectiveMinutes(
+            setting: autoLockMinutes, macStayUnlocked: macStayUnlocked))
     }
 }

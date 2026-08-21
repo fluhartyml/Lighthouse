@@ -15,8 +15,31 @@ struct SettingsView: View {
     // content unless the user explicitly permits it (shared-computer privacy —
     // nothing escapes the enclave onto a shared screen without an explicit choice).
     @AppStorage("reminderShowsDetails") private var reminderShowsDetails = false
+    /// Mac only, off by default. See AutoLockPolicy.
+    @AppStorage(AutoLockPolicy.macStayUnlockedKey) private var macStayUnlocked = false
     @Environment(VaultLock.self) private var vaultLock
     @Environment(\.dismiss) private var dismiss
+
+    /// The Mac-only "stay unlocked" control. Behind a property rather than an
+    /// inline `#if` in the Form: platform work lives behind a member, never
+    /// interleaved with shared view code. That rule was written after four
+    /// separate `#if os(iOS)` misses in two days.
+    @ViewBuilder private var macStayUnlockedToggle: some View {
+        #if os(macOS)
+        Toggle("Stay unlocked while Lighthouse is open", isOn: $macStayUnlocked)
+        #else
+        EmptyView()
+        #endif
+    }
+
+    private var securityFooter: String {
+        let base = "Protected folders re-lock this long after you unlock them, and you'll be returned to the folder list. \"Never\" keeps them unlocked until the app is closed or sent to the background."
+        #if os(macOS)
+        return base + "\n\nStay unlocked: you're asked once when Lighthouse opens and not again until you close it — the timeout above is ignored. This is set on this Mac only; your iPhone is unaffected. Quitting Lighthouse still requires a new unlock, and your Mac's own screen lock still applies."
+        #else
+        return base
+        #endif
+    }
 
     var body: some View {
         NavigationStack {
@@ -36,10 +59,11 @@ struct SettingsView: View {
                              ? "Custom: Never"
                              : "Custom: \(autoLockMinutes) min")
                     }
+                    macStayUnlockedToggle
                 } header: {
                     Text("Security")
                 } footer: {
-                    Text("Protected folders re-lock this long after you unlock them, and you'll be returned to the folder list. \"Never\" keeps them unlocked until the app is closed or sent to the background.")
+                    Text(securityFooter)
                 }
 
                 Section {
@@ -66,7 +90,14 @@ struct SettingsView: View {
             // it (e.g. to "Never") cancels the stale timer instead of letting the
             // old duration fire later. No-op while the vault is locked.
             .onChange(of: autoLockMinutes) { _, newValue in
-                vaultLock.reschedule(forMinutes: newValue)
+                vaultLock.reschedule(forMinutes: AutoLockPolicy.effectiveMinutes(
+                    setting: newValue, macStayUnlocked: macStayUnlocked))
+            }
+            // Flipping the Mac toggle has to take effect on the countdown already
+            // running, not at the next unlock — same reason the timeout picker does.
+            .onChange(of: macStayUnlocked) { _, _ in
+                vaultLock.reschedule(forMinutes: AutoLockPolicy.effectiveMinutes(
+                    setting: autoLockMinutes, macStayUnlocked: macStayUnlocked))
             }
             .resizingNavigationTitle("Settings")
             .toolbar {
