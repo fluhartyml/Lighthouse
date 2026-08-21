@@ -86,6 +86,12 @@ struct ContactFilterBar: View {
                 }
             }
             .pickerStyle(.segmented)
+            // The label is for VoiceOver, not for the eye. macOS draws a Picker's
+            // label beside a segmented control (iOS does not), so "Show" was sitting
+            // in the bar next to the segments — Michael, 2026-08-21: *"<show person
+            // both business > is a bug."* Hiding it keeps the accessible name and
+            // leaves the control looking like the segmented control in Messages.
+            .labelsHidden()
 
             if let onNext {
                 Button(action: onNext) { Image(systemName: "chevron.right") }
