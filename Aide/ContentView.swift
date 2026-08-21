@@ -344,13 +344,27 @@ struct VaultTabView: View {
         // bug Apple fixed in beta 5 — so the Liquid Glass scroll-edge treatment is
         // sharp-edged in general, not only in my stacking. More reason to let the
         // system handle the edge rather than hand-stack a material over a scroll view.)
+        // The inset goes on EACH PANE, not on the split.
+        //
+        // First attempt stacked the bar in a VStack and it frosted both panes. Second
+        // attempt put one .safeAreaInset on the HSplitView — which fixed the roster
+        // and did nothing for the card, because the card's own ScrollView lives a
+        // level deeper and never saw the split's safe area. Michael's screenshot: the
+        // contact's name sliced in half behind the bar while the list beside it sat
+        // clean. Each pane owns its own scrolling, so each pane gets its own inset.
+        //
+        // The bar is drawn ONCE, over the leading pane, and the trailing pane is held
+        // clear with matching space — two visible bars would be worse than the bug.
         HSplitView {
             folderContent
                 .frame(minWidth: 260, idealWidth: 320, maxWidth: 480)
+                .safeAreaInset(edge: .top, spacing: 0) { contactsBar }
             contactCardPane
                 .frame(minWidth: 380, maxWidth: .infinity)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    contactsBar.opacity(0).accessibilityHidden(true)
+                }
         }
-        .safeAreaInset(edge: .top, spacing: 0) { contactsBar }
         #else
         EmptyView()
         #endif

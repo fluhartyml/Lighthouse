@@ -174,6 +174,15 @@ struct ItemDetailView: View {
         return item.title
     }
 
+    /// Whether the title field is worth drawing on a contact card — true only when it
+    /// is not simply repeating one of the two names already shown around the photo.
+    private var titleAddsSomething: Bool {
+        let t = item.title.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty else { return false }
+        return t.caseInsensitiveCompare(contactLeadName) != .orderedSame
+            && t.caseInsensitiveCompare(contactTrailName) != .orderedSame
+    }
+
     /// The name below the photo. Empty when there is no second name, or when it would
     /// only repeat the one above it.
     private var contactTrailName: String {
@@ -231,10 +240,18 @@ struct ItemDetailView: View {
                     }
                 }
 
-                // Title
-                TextField("Title", text: $item.title)
-                    .font(.system(size: 24, weight: .bold))
-                    .textFieldStyle(.plain)
+                // Title. A contact already shows its names around the photo, so the
+                // title field is only rendered when it says something those two do
+                // NOT — otherwise the card printed "AC Services LLC" twice, once as
+                // the heading and again as the title (Michael's screenshot,
+                // 2026-08-21). Nothing is hidden: a title that differs still shows,
+                // because silently dropping a value the user typed is the one thing
+                // this app must not do.
+                if !isContactItem || titleAddsSomething {
+                    TextField("Title", text: $item.title)
+                        .font(.system(size: 24, weight: .bold))
+                        .textFieldStyle(.plain)
+                }
 
                 // PIN / Code — not shown for contacts (no PIN) or cards (the card
                 // section groups its own PIN field).
