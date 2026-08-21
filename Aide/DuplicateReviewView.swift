@@ -18,10 +18,19 @@
 //      before the duplicate goes. Picking one side and dropping the rest is the
 //      single way a merge can destroy something, so it is designed out.
 //
-//  Detection is deliberately narrow. Byte-equal vCards are an exact test and
-//  cannot produce a false positive. An identical filing name is the softer
-//  second catch. Nothing fuzzier than that — a near-match is a guess, and this
-//  screen does not guess.
+//  Detection was byte-equal vCards plus an identical filing name, and nothing
+//  fuzzier, because "a near-match is a guess, and this screen does not guess."
+//
+//  2026-08-21 widened it, and the original rule survives intact. Michael had two
+//  cards for one business — "A/C Services", typed by hand, and "AC Services LLC",
+//  imported from Apple Contacts (only the second exists there, which is what made
+//  it confusing). Neither test caught them: different strings, different vCards.
+//  His call: *"a/c and ac are near matches"* and *"i need to merge the two."*
+//
+//  The rule was never "only match exactly." It was DO NOT GUESS AT A MERGE — and
+//  this screen still merges nothing on its own. Widening what it OFFERS is not
+//  widening what it DOES. So near matches are found, shown in their own labeled
+//  class, and wait for him exactly like every other pair.
 //
 
 import SwiftUI
@@ -50,7 +59,30 @@ struct DuplicateReviewView: View {
         allItems.filter { $0.folder?.template == .contacts }
     }
 
-    /// Candidate duplicates, exact tests only.
+    /// A name reduced to what a human would actually compare: case folded,
+    /// punctuation dropped so "A/C" meets "AC", whitespace collapsed, and the
+    /// company-suffix noise removed so "AC Services LLC" meets "AC Services".
+    ///
+    /// Returns nil for anything too short to be meaningful. Without that floor,
+    /// two cards named "Co" would pair up, and a suggestion that is obviously
+    /// wrong teaches you to stop reading the suggestions.
+    private static func nearKey(_ name: String) -> String? {
+        let stripped = name.lowercased().unicodeScalars
+            .map { CharacterSet.alphanumerics.contains($0) ? Character($0) : " " }
+        var words = String(stripped).split(separator: " ").map(String.init)
+        let suffixes: Set<String> = ["llc", "inc", "incorporated", "corp", "corporation",
+                                     "co", "company", "ltd", "limited", "plc", "lp",
+                                     "llp", "pc", "pa"]
+        while let last = words.last, suffixes.contains(last) { words.removeLast() }
+        // Joined with NOTHING, not with spaces. "A/C Services" splits into "a c
+        // services" and "AC Services LLC" into "ac services" — as separate words those
+        // never meet, which is the exact pair that started this. Dropping the gaps
+        // entirely makes both "acservices". Word boundaries are the noise here.
+        let key = words.joined()
+        return key.count >= 4 ? key : nil
+    }
+
+    /// Candidate duplicates. Two exact tests, then one deliberately labeled near test.
     private var pairs: [Pair] {
         var found: [Pair] = []
         var seen = Set<String>()
@@ -67,6 +99,11 @@ struct DuplicateReviewView: View {
                 } else if !a.filingName.isEmpty,
                           a.filingName.caseInsensitiveCompare(b.filingName) == .orderedSame {
                     reason = "Same name"
+                } else if let ka = Self.nearKey(a.filingName),
+                          let kb = Self.nearKey(b.filingName), ka == kb {
+                    // Named so it reads as a question, not a finding. "Same name" is
+                    // a statement; this one has to admit it might be wrong.
+                    reason = "Similar name — check before combining"
                 }
                 if let reason {
                     // Keep the richer card by default — more logged history wins,
@@ -77,7 +114,18 @@ struct DuplicateReviewView: View {
                 }
             }
         }
-        return found
+        // Confident pairs first: a near match should never be sitting above an
+        // identical one in the list.
+        return found.sorted { a, b in
+            rank(a.reason) < rank(b.reason)
+        }
+    }
+
+    /// 0 = identical card, 1 = identical name, 2 = similar name.
+    private func rank(_ reason: String) -> Int {
+        if reason.hasPrefix("Identical") { return 0 }
+        if reason.hasPrefix("Same") { return 1 }
+        return 2
     }
 
     /// How much a card is carrying, used only to pick a sensible default side.
