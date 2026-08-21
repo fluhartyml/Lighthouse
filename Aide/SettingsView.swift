@@ -9,6 +9,34 @@
 
 import SwiftUI
 
+/// A Form section footer that is allowed to WRAP.
+///
+/// Michael, 2026-08-21, looking at Settings on the Mac: all three footers were
+/// clipped to a single line and trailed off in an ellipsis — *"Protected folders
+/// re-lock this long after…"*. The text was there; the layout simply refused it
+/// vertical room. `fixedSize(horizontal: false, vertical: true)` tells the footer it
+/// may grow downward instead of truncating.
+///
+/// It had been wrong for a while and nobody minded, because the two older footers
+/// only elaborated on controls that already read clearly. It started to MATTER the
+/// moment the security footer became the only place explaining what "Stay unlocked
+/// while Lighthouse is open" actually does — an explanation nobody could finish.
+///
+/// **A named struct, not a `-> some View` helper.** Three call sites is not
+/// twenty-six, but the rule earned on 2026-08-20 does not have a size exemption: an
+/// opaque return inlines its whole nested type at every call site, and that is what
+/// grew ItemDetailView past what the Swift runtime could instantiate and killed the
+/// contact card at runtime after thirteen clean compiles.
+private struct WrappingFooter: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 struct SettingsView: View {
     @AppStorage("autoLockMinutes") private var autoLockMinutes = 5
     // Off by default = discreet reminders: a notification banner reveals no vault
@@ -63,7 +91,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Security")
                 } footer: {
-                    Text(securityFooter)
+                    WrappingFooter(text: securityFooter)
                 }
 
                 Section {
@@ -75,7 +103,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Contacts")
                 } footer: {
-                    Text("Customize the one-tap buttons (Called, Texted, Emailed, Met…) in a contact's Interactions log — add your own, change icons, or reorder.")
+                    WrappingFooter(text: "Customize the one-tap buttons (Called, Texted, Emailed, Met…) in a contact's Interactions log — add your own, change icons, or reorder.")
                 }
 
                 Section {
@@ -83,7 +111,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Notifications")
                 } footer: {
-                    Text("Off (recommended on a shared computer): a significant-date reminder shows only \"Lighthouse reminder\" on the screen — open the app to see what it's for. On: the reminder shows the name and date on the notification, which anyone using this computer could see.")
+                    WrappingFooter(text: "Off (recommended on a shared computer): a significant-date reminder shows only \"Lighthouse reminder\" on the screen — open the app to see what it's for. On: the reminder shows the name and date on the notification, which anyone using this computer could see.")
                 }
             }
             // Apply the new timeout to any countdown already running, so lowering
