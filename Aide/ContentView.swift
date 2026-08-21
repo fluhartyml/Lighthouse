@@ -421,7 +421,19 @@ struct RecordPagerView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { dismiss() } label: {
+                        // .titleAndIcon, not a bare Label. A toolbar Label collapses
+                        // to icon-only when space is tight, and on 2026-08-21 that is
+                        // exactly what shipped: a plain "‹" in the same place the Mac
+                        // puts its PREVIOUS-record chevron. Michael pressed it
+                        // expecting the previous contact and landed back in the folder
+                        // list — "i was still thinking mac desktop app with the < >".
+                        //
+                        // Two different chevrons in the same corner meaning opposite
+                        // things is the defect; the swipe was never the problem. A
+                        // named button reads as "back to Contacts" instead of
+                        // "previous", which is also plain iOS convention.
                         Label(backTitle, systemImage: "chevron.backward")
+                            .labelStyle(.titleAndIcon)
                     }
                 }
             }
