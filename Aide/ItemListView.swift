@@ -32,6 +32,11 @@ struct ItemListView: View {
     @State private var showConfigureFields = false
     @State private var showQuickTags = false
     @State private var exportFile: ExportFile?
+    /// The record a Mac right-click is proposing to delete. macOS has no swipe, so
+    /// until 2026-08-21 there was NO way to delete a record on the Mac at all —
+    /// `.onDelete` gives iOS its swipe and gives macOS nothing. Michael: *"how do i
+    /// delete a contact on the mac? its swipe on ios."*
+    @State private var pendingDelete: VaultItem?
 
     private struct ExportFile: Identifiable {
         let id = UUID()
@@ -60,8 +65,31 @@ struct ItemListView: View {
             ForEach(filteredItems) { item in
                 itemRow(item)
                     .tag(item)
+                    .contextMenu {
+                        // Right-click is the Mac's swipe. Shown on both platforms —
+                        // iOS long-press gets it too, and a second route to delete is
+                        // not a hazard when it asks first.
+                        Button("Delete…", role: .destructive) { pendingDelete = item }
+                    }
             }
             .onDelete(perform: deleteItems)
+        }
+        // It asks first, and it names the record. Deleting is the one thing this app
+        // cannot undo, and Michael's own words about the roster filter apply here with
+        // more force: "an accidental delete is the worst outcome this app can
+        // produce." Apple's own Contacts confirms too, so this is the platform
+        // convention rather than an extra hoop.
+        .confirmationDialog("Delete “\(pendingDelete?.filingName ?? "")”?",
+                            isPresented: Binding(get: { pendingDelete != nil },
+                                                 set: { if !$0 { pendingDelete = nil } }),
+                            titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                if let item = pendingDelete { deleteItem(item) }
+                pendingDelete = nil
+            }
+            Button("Cancel", role: .cancel) { pendingDelete = nil }
+        } message: {
+            Text("This removes the record from your vault. It cannot be undone.")
         }
         .resizingNavigationTitle(folder.name)
         #if os(macOS)
@@ -372,6 +400,14 @@ struct ItemListView: View {
                 .background(.regularMaterial)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
         }
+    }
+
+    /// Delete one record, with the same photo bookkeeping the swipe path does.
+    private func deleteItem(_ item: VaultItem) {
+        let carried = PhotoReferences.assetIDs(carriedBy: item)
+        if selectedItem == item { selectedItem = nil }
+        modelContext.delete(item)
+        PhotoReferences.deleteIfUnreferenced(carried, in: modelContext)
     }
 
     private func deleteItems(at offsets: IndexSet) {
