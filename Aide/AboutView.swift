@@ -69,18 +69,27 @@ struct AboutView: View {
                             .shadow(radius: 4)
                     }
 
-                    Text("Lighthouse")
+                    // THE NAME, as locked 2026-08-20: "Lighthouse Memory Lockbox".
+                    // 25 characters, so it fits Apple's 30-character app-name limit —
+                    // the older "Lighthouse: The Memory Aide Lockbox" was 35 and never
+                    // could have shipped.
+                    Text("Lighthouse Memory Lockbox")
                         .font(.system(size: 28, weight: .bold))
+                        .multilineTextAlignment(.center)
 
-                    Text("The Memory Aide Lockbox")
-                        .font(.system(size: 18))
-                        .foregroundStyle(.secondary)
+                    // The old subtitle read "The Memory Aide Lockbox" and is gone on
+                    // purpose. This screen is user-facing, and the standing rule is
+                    // that nothing user-facing may tell the customer something about
+                    // THEMSELVES: an aide implies somebody needs helping, a lockbox
+                    // implies nothing about the person. The line below says what the
+                    // app DOES instead — which is the harder half of that rule, and
+                    // the half that actually sells anything.
 
                     Text("Version \(appVersion)")
                         .font(.system(size: 18))
                         .foregroundStyle(.secondary)
 
-                    Text("A personal vault for cards, codes, photos, and notes. Protected by Face ID.")
+                    Text("Your things are where you left them. Cards, codes, photos, notes, people and dates — kept in one place, on your devices, behind Face ID.")
                         .font(.system(size: 18))
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 30)
