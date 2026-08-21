@@ -7,6 +7,51 @@
 
 import SwiftUI
 
+/// Open-source credit — and it is an OBLIGATION, not a courtesy.
+///
+/// Lighthouse tells apart who said what in a recording using **FluidAudio**, which is
+/// licensed **Apache 2.0**. Section 4(a) requires giving recipients a copy of the
+/// licence and 4(b)–(c) require keeping the attribution notices. The app has shipped
+/// that code since 2026-08-20 with nothing on screen naming it; this closes that.
+///
+/// Michael asked for exactly this — *"credit where we got that feature from in the
+/// about sheet"* — after seeing the PLAUD recorder on Amazon: a credit-card-sized
+/// device selling for $150–200 **plus a subscription** to do what his app already
+/// does on the device for nothing.
+///
+/// Verified from the package on disk, not recalled: FluidAudio v0.5.1, Apache-2.0,
+/// no NOTICE file (so §4(d) does not apply), and it carries three third-party
+/// licences of its own in `ThirdPartyLicenses/` — fastcluster, NemoTextProcessing and
+/// VBx — which travel with it and are named here too.
+///
+/// Apple's own SpeechAnalyzer needs no credit; it is part of the OS.
+private struct Acknowledgements: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Acknowledgements")
+                .font(.system(size: 18, weight: .semibold))
+
+            Text("Speaker separation — telling apart who is speaking in a recording — uses FluidAudio by FluidInference, licensed under the Apache License 2.0.")
+                .font(.system(size: 18))
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text("FluidAudio includes fastcluster, NemoTextProcessing and VBx under their own licences.")
+                .font(.system(size: 18))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Link("github.com/FluidInference/FluidAudio",
+                 destination: URL(string: "https://github.com/FluidInference/FluidAudio")!)
+                .font(.system(size: 18))
+
+            Link("Apache License 2.0",
+                 destination: URL(string: "https://www.apache.org/licenses/LICENSE-2.0")!)
+                .font(.system(size: 18))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 struct AboutView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showFeedback = false
@@ -49,6 +94,9 @@ struct AboutView: View {
                             .foregroundStyle(.secondary)
                     }
                     .padding(.horizontal, 30)
+
+                    Acknowledgements()
+                        .padding(.horizontal, 30)
 
                     Button {
                         showFeedback = true
