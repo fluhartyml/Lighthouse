@@ -17,6 +17,15 @@
 	<!-- macOS App Sandbox: read/write access to the Photos library, required to
 	     move media into the vault (and delete/export originals) on the Mac build.
 	     iOS ignores this sandbox key and uses the NSPhotoLibrary usage prompts. -->
+	<!-- macOS App Sandbox: hold a listening socket, required by the Pebble Index
+	     ring's webhook receiver (RingWebhookReceiver). NOTE, because it is easy to
+	     assume otherwise: this entitlement is ALL-OR-NOTHING. It grants the ability
+	     to listen; it does not let the sandbox filter WHO connects. Every caller
+	     check — secret header, path, shape — is in our code, not the OS. iOS ignores
+	     this; the receiver is macOS-only because an iOS app cannot legally keep a
+	     socket open in the background. -->
+	<key>com.apple.security.network.server</key>
+	<true/>
 	<key>com.apple.security.personal-information.photos-library</key>
 	<true/>
 	<!-- macOS App Sandbox: Calendar + Reminders access (EventKit), required to
