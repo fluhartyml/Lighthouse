@@ -374,7 +374,9 @@ struct VaultTabView: View {
         if let item = selectedItem {
             // The filter travels with the card: it decides which of a contact's two
             // names leads. Honest here because the bar is directly above this pane.
-            ItemDetailView(item: item, rosterFilter: contactFilter) { folder in
+            ItemDetailView(item: item,
+                           rosterFilter: contactFilter,
+                           onDeleted: { selectedItem = nil }) { folder in
                 selectedFolder = folder
             }
         } else {

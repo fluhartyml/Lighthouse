@@ -50,6 +50,10 @@ struct ItemDetailView: View {
     /// Declared BEFORE `openFolder` on purpose: `openFolder` stays the last stored
     /// property so every existing call site can keep passing it as a trailing closure.
     var rosterFilter: ContactRosterFilter? = nil
+    /// Called after this record deletes itself, so whatever is showing it can let go
+    /// — on macOS the card sits BESIDE the roster, so nothing dismisses on its own and
+    /// the pane would be left pointing at a deleted record.
+    var onDeleted: (() -> Void)? = nil
     var openFolder: ((Folder) -> Void)? = nil
     @Environment(\.modelContext) private var modelContext
     /// Master library, in memory, so photo references resolve without re-fetching.
@@ -71,6 +75,10 @@ struct ItemDetailView: View {
     @State private var showHeaderPicker = false
     @State private var showShareSheet = false
     @State private var showMoveCopy = false
+    @State private var showDeleteConfirm = false
+    /// Pops the pushed card on iOS after it deletes itself. Harmless on macOS, where
+    /// the card is not presented — `onDeleted` is what clears the pane there.
+    @Environment(\.dismiss) private var dismiss
     @State private var showCamera = false
     @State private var showScanner = false
     @State private var viewingImage: Data?
@@ -190,6 +198,17 @@ struct ItemDetailView: View {
         let t = second.trimmingCharacters(in: .whitespaces)
         guard !t.isEmpty, t.caseInsensitiveCompare(contactLeadName) != .orderedSame else { return "" }
         return second
+    }
+
+    /// Delete this record, with the same photo bookkeeping the roster's delete does:
+    /// gather what it carried, remove it, then sweep any photo that just lost its last
+    /// holder. A photo still used elsewhere is untouched — the point of counting.
+    private func deleteThisRecord() {
+        let carried = PhotoReferences.assetIDs(carriedBy: item)
+        modelContext.delete(item)
+        PhotoReferences.deleteIfUnreferenced(carried, in: modelContext)
+        onDeleted?()          // macOS: the pane beside the roster has to let go
+        dismiss()             // iOS: the pushed card pops back to the list
     }
 
     var body: some View {
@@ -364,10 +383,28 @@ struct ItemDetailView: View {
                     } label: {
                         Label("Move or Copy…", systemImage: "folder")
                     }
+                    Divider()
+                    // The open card had no way to delete itself. On macOS that mattered
+                    // twice over: there is no swipe, and with the card sitting beside
+                    // the roster it is the thing you are actually looking at.
+                    Button(role: .destructive) {
+                        showDeleteConfirm = true
+                    } label: {
+                        Label("Delete Record…", systemImage: "trash")
+                    }
                 } label: {
                     Label("Actions", systemImage: "square.and.arrow.up")
                 }
             }
+        }
+        // Asks first, and names the record. Deleting is the one thing this app cannot
+        // undo — "an accidental delete is the worst outcome this app can produce."
+        .confirmationDialog("Delete “\(item.filingName)”?",
+                            isPresented: $showDeleteConfirm, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { deleteThisRecord() }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("This removes the record from your vault. It cannot be undone.")
         }
         .sheet(isPresented: $showShareSheet) {
             #if os(iOS)
