@@ -52,17 +52,49 @@ enum ContactRosterFilter: String, CaseIterable, Identifiable {
     }
 }
 
-/// The segmented control above a contacts roster.
+/// The bar above a contacts folder: record navigation, then the filter.
+///
+/// Michael's sketch, 2026-08-21 — `‹ (person)(both)(business) ›` spanning BOTH
+/// the roster and the card, with the roster kept beside the card in a nested
+/// sidebar rather than being covered by it.
+///
+/// **The arrows live here for a structural reason, not a cosmetic one.** They used
+/// to be built in a different view from the filter, so they could not see it, and
+/// pressing › walked straight past the filter into the unfiltered roster — the bug
+/// he found. On one bar they read one piece of state and cannot disagree.
+///
+/// The arrows are macOS-only: iPhone pages by swipe and that stays unchanged (his
+/// call). Passing no closures renders the bar without them.
 struct ContactFilterBar: View {
     @Binding var selection: ContactRosterFilter
+    var onPrevious: (() -> Void)? = nil
+    var onNext: (() -> Void)? = nil
+    var canGoPrevious = false
+    var canGoNext = false
 
     var body: some View {
-        Picker("Show", selection: $selection) {
-            ForEach(ContactRosterFilter.allCases) { f in
-                Text(f.rawValue).tag(f)
+        HStack(spacing: 12) {
+            if let onPrevious {
+                Button(action: onPrevious) { Image(systemName: "chevron.left") }
+                    .disabled(!canGoPrevious)
+                    .help("Previous contact in this list")
+            }
+
+            Picker("Show", selection: $selection) {
+                ForEach(ContactRosterFilter.allCases) { f in
+                    Text(f.rawValue).tag(f)
+                }
+            }
+            .pickerStyle(.segmented)
+
+            if let onNext {
+                Button(action: onNext) { Image(systemName: "chevron.right") }
+                    .disabled(!canGoNext)
+                    .help("Next contact in this list")
             }
         }
-        .pickerStyle(.segmented)
+        .buttonStyle(.borderless)
+        .font(.system(size: 18))
         .padding(.horizontal)
         .padding(.vertical, 8)
         .background(.bar)

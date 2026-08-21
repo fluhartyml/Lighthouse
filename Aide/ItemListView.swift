@@ -14,6 +14,11 @@ struct ItemListView: View {
     let folder: Folder
     @Binding var selectedItem: VaultItem?
     @Binding var searchText: String
+    /// Which slice of a contacts roster is showing. Lifted OUT of this view on
+    /// 2026-08-21 and owned by VaultTabView, because the ‹ › navigation lives up
+    /// there and could not see it — which is precisely how the filter got ignored
+    /// when paging. State that two views must agree on cannot live in one of them.
+    @Binding var contactFilter: ContactRosterFilter
     @Environment(\.modelContext) private var modelContext
     /// Master library, in memory, so row thumbnails resolve photo references.
     @Query private var allMedia: [MediaAsset]
@@ -40,43 +45,11 @@ struct ItemListView: View {
     @State private var showScannerSheet = false
     #endif
 
-    /// Which slice of a contacts roster is showing. Resets to Both each time the
-    /// folder is opened — a filter that silently persists is a filter that hides
-    /// records from you without saying so.
-    @State private var contactFilter: ContactRosterFilter = .both
-
+    /// The roster exactly as shown. The sorting and filtering rules live in
+    /// `RosterOrder` so the ‹ › navigation reads the same list from the same
+    /// function — they used to keep separate copies and drifted apart.
     var filteredItems: [VaultItem] {
-        // Journal sorts by each entry's OWN date+time (newest first) so editing
-        // an old entry never bumps it; every other folder sorts by last-modified.
-        let source = folder.items ?? []
-        let items: [VaultItem]
-        switch folder.template {
-        case .journal:
-            items = source.sorted { $0.journalDate > $1.journalDate }
-        case .contacts:
-            // A CRM folder is a roster, so it reads alphabetically — and each card
-            // files under whichever name its Person/Business toggle chose. That
-            // toggle IS the alphabetising choice (Michael, 2026-08-19); sorting by
-            // last-modified made the list unscannable.
-            items = source.sorted {
-                $0.filingName.localizedCaseInsensitiveCompare($1.filingName) == .orderedAscending
-            }
-        default:
-            items = source.sorted { $0.dateModified > $1.dateModified }
-        }
-        // Person/Business is the filing key, so it is also how the roster reads
-        // two ways (Michael, 2026-08-20). Only contacts folders have the key.
-        var shown = items
-        if folder.template == .contacts {
-            shown = shown.filter { contactFilter.matches($0) }
-        }
-        if searchText.isEmpty {
-            return shown
-        }
-        return shown.filter {
-            $0.title.localizedCaseInsensitiveContains(searchText) ||
-            $0.notes.localizedCaseInsensitiveContains(searchText)
-        }
+        RosterOrder.items(in: folder, contactFilter: contactFilter, searchText: searchText)
     }
 
     // Dispatch by the folder's TEMPLATE, not its name (roadmap 001/002).
@@ -89,11 +62,6 @@ struct ItemListView: View {
                     .tag(item)
             }
             .onDelete(perform: deleteItems)
-        }
-        .safeAreaInset(edge: .top) {
-            if isContactFolder {
-                ContactFilterBar(selection: $contactFilter)
-            }
         }
         .resizingNavigationTitle(folder.name)
         #if os(macOS)

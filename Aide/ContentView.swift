@@ -31,6 +31,15 @@ struct VaultTabView: View {
     @State private var showSettings = false
     @State private var showAsk = false
     @State private var searchText = ""
+    /// Which slice of a contacts roster is showing. It lives HERE, not in
+    /// ItemListView, because the ‹ › navigation is built at this level: state two
+    /// views must agree on cannot be owned by one of them. That is the whole cause
+    /// of the bug Michael found on 2026-08-21 — › walked past the filter because
+    /// the code doing the walking could not see it.
+    ///
+    /// Resets to Both when the folder changes: a filter that silently persists is a
+    /// filter that hides records from you without saying so (his rule, 2026-08-20).
+    @State private var contactFilter: ContactRosterFilter = .both
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     // The reset button + dialog are DEBUG-gated; the state is always declared so
     // SidebarView's binding stays valid in release builds.
@@ -65,14 +74,28 @@ struct VaultTabView: View {
             .navigationSplitViewColumnWidth(min: 240, ideal: 280)
         } detail: {
             NavigationStack {
-                folderContent
+                Group {
+                    if usesSideBySideContacts {
+                        contactsSplit
+                    } else {
+                        folderContent
+                            // The bar belongs over the roster wherever the card is
+                            // NOT beside it — iPhone, and any non-contacts folder
+                            // renders nothing here.
+                            .safeAreaInset(edge: .top) {
+                                if selectedFolder?.template == .contacts, vaultLock.isUnlocked {
+                                    contactsBar
+                                }
+                            }
+                    }
+                }
                     // Selecting an item in ItemListView sets selectedItem, which
                     // pushes its detail here. Popping clears the binding. The
                     // detail is a pager so you can swipe left/right (iOS) or use
                     // prev/next (macOS) between the folder's records without
                     // popping back to the list. Siblings are snapshotted in the
                     // list's own order at push time.
-                    .navigationDestination(item: $selectedItem) { item in
+                    .navigationDestination(item: pushedItem) { item in
                         RecordPagerView(items: orderedSiblings(of: item), current: item)
                     }
                     .searchable(text: $searchText, prompt: "Search vault")
@@ -91,6 +114,7 @@ struct VaultTabView: View {
                     }
             }
         }
+        .onChange(of: selectedFolder) { _, _ in contactFilter = .both }
         .sheet(isPresented: $showAsk) {
             AskVaultView { item in
                 // Jump to the tapped source entry.
@@ -212,7 +236,8 @@ struct VaultTabView: View {
                 ItemListView(
                     folder: folder,
                     selectedItem: $selectedItem,
-                    searchText: $searchText
+                    searchText: $searchText,
+                    contactFilter: $contactFilter
                 )
             }
         } else {
@@ -232,16 +257,105 @@ struct VaultTabView: View {
         }
     }
 
-    /// The item's folder-mates in the SAME order ItemListView shows them (journal
-    /// = newest journalDate first, everything else = newest dateModified first),
-    /// so paging follows the list you were just looking at. Snapshotted at push
-    /// time. Search filtering isn't applied here — paging walks the whole folder.
+    /// The item's folder-mates, in the SAME list the roster is showing — filter,
+    /// search and sort included. It now calls the one function the roster calls.
+    ///
+    /// It used to build its own list, and the two drifted: it applied NO filter
+    /// (its own comment said "paging walks the whole folder") and it sorted
+    /// contacts by dateModified while the roster sorts them alphabetically. So the
+    /// arrows visited the wrong records, in the wrong order, and the doc comment
+    /// claimed otherwise.
     private func orderedSiblings(of item: VaultItem) -> [VaultItem] {
-        let source = item.folder?.items ?? []
-        let sorted = (item.folder?.template == .journal)
-            ? source.sorted { $0.journalDate > $1.journalDate }
-            : source.sorted { $0.dateModified > $1.dateModified }
-        return sorted
+        guard let folder = item.folder else { return [item] }
+        let list = RosterOrder.items(in: folder,
+                                     contactFilter: contactFilter,
+                                     searchText: searchText)
+        // If the current record is filtered out (it was open when the filter
+        // changed), keep it reachable rather than paging from nowhere.
+        return list.contains(where: { $0.id == item.id }) ? list : [item]
+    }
+
+    // MARK: - Contacts side-by-side (macOS)
+
+    /// macOS + a contacts folder = Michael's nested-sidebar layout: the bar spans
+    /// the top, the roster stays put on the left, the card sits beside it. Every
+    /// other folder keeps the push-over-the-list behaviour it has always had, and
+    /// iPhone is untouched — roster and card still swap there, paged by swipe.
+    private var usesSideBySideContacts: Bool {
+        #if os(macOS)
+        return selectedFolder?.template == .contacts && vaultLock.isUnlocked
+        #else
+        return false
+        #endif
+    }
+
+    /// Nothing is pushed while the card is already on screen beside the roster.
+    private var pushedItem: Binding<VaultItem?> {
+        Binding(get: { usesSideBySideContacts ? nil : selectedItem },
+                set: { selectedItem = $0 })
+    }
+
+    private var visibleRoster: [VaultItem] {
+        guard let folder = selectedFolder else { return [] }
+        return RosterOrder.items(in: folder,
+                                 contactFilter: contactFilter,
+                                 searchText: searchText)
+    }
+
+    private func canStepContact(_ d: Int) -> Bool {
+        guard let current = selectedItem,
+              let i = visibleRoster.firstIndex(where: { $0.id == current.id })
+        else { return false }
+        return visibleRoster.indices.contains(i + d)
+    }
+
+    private func stepContact(_ d: Int) {
+        guard let current = selectedItem,
+              let i = visibleRoster.firstIndex(where: { $0.id == current.id }),
+              visibleRoster.indices.contains(i + d)
+        else { return }
+        selectedItem = visibleRoster[i + d]
+    }
+
+    /// The bar — filter always, arrows only where they belong (macOS).
+    @ViewBuilder private var contactsBar: some View {
+        #if os(macOS)
+        ContactFilterBar(selection: $contactFilter,
+                         onPrevious: { stepContact(-1) },
+                         onNext: { stepContact(1) },
+                         canGoPrevious: canStepContact(-1),
+                         canGoNext: canStepContact(1))
+        #else
+        ContactFilterBar(selection: $contactFilter)
+        #endif
+    }
+
+    @ViewBuilder private var contactsSplit: some View {
+        #if os(macOS)
+        VStack(spacing: 0) {
+            contactsBar
+            HSplitView {
+                folderContent
+                    .frame(minWidth: 260, idealWidth: 320, maxWidth: 480)
+                contactCardPane
+                    .frame(minWidth: 380, maxWidth: .infinity)
+            }
+        }
+        #else
+        EmptyView()
+        #endif
+    }
+
+    @ViewBuilder private var contactCardPane: some View {
+        if let item = selectedItem {
+            ItemDetailView(item: item) { folder in
+                selectedFolder = folder
+            }
+        } else {
+            ContentUnavailableView("Select a Contact",
+                                   systemImage: "person.crop.circle",
+                                   description: Text("Choose someone from the list"))
+        }
     }
 }
 
@@ -284,16 +398,11 @@ struct RecordPagerView: View {
                 }
             }
         #endif
-        #if os(macOS)
-            .toolbar {
-                ToolbarItemGroup(placement: .navigation) {
-                    Button { step(-1) } label: { Image(systemName: "chevron.left") }
-                        .disabled(!canStep(-1))
-                    Button { step(1) } label: { Image(systemName: "chevron.right") }
-                        .disabled(!canStep(1))
-                }
-            }
-        #endif
+        // The macOS prev/next arrows used to live here, in the pager's own toolbar.
+        // They moved onto ContactFilterBar (2026-08-21) so they sit with the filter
+        // and read the same state — apart, they could not see it, and › paged
+        // straight past an active filter. A contacts folder on macOS no longer
+        // pushes this pager at all; the card sits beside the roster.
     }
 
     @ViewBuilder
