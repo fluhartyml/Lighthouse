@@ -17,11 +17,39 @@ import UIKit
 import Contacts
 #endif
 
+/// One of a contact's two names, sized for its place around the photo.
+///
+/// A named struct rather than a `-> some View` helper: an opaque return inlines its
+/// whole nested type at every call site, and ItemDetailView is the view that already
+/// died at runtime once from exactly that (2026-08-20, thirteen clean compiles first).
+private struct ContactNameHeading: View {
+    let text: String
+    /// The name ABOVE the photo — the one the roster filter chose. It gets the weight.
+    let isLead: Bool
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: isLead ? 28 : 20, weight: isLead ? .bold : .regular))
+            .foregroundStyle(isLead ? .primary : .secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 struct ItemDetailView: View {
     @Bindable var item: VaultItem
     /// Optional: jump to one of the folders this record appears in. Nil at call
     /// sites that have nowhere to navigate to, in which case the "Appears in"
     /// rows render as plain labels rather than dead buttons.
+    /// Which slice of the roster the card was opened from, when it was opened from
+    /// one. It decides which of a contact's two names LEADS — see
+    /// `contactLeadsWithCompany`. Nil when there is no roster in the picture at all
+    /// (opened from Ask, or from the iOS pager), and nil is not a gap: the card's own
+    /// Person/Business toggle answers it instead.
+    ///
+    /// Declared BEFORE `openFolder` on purpose: `openFolder` stays the last stored
+    /// property so every existing call site can keep passing it as a trailing closure.
+    var rosterFilter: ContactRosterFilter? = nil
     var openFolder: ((Folder) -> Void)? = nil
     @Environment(\.modelContext) private var modelContext
     /// Master library, in memory, so photo references resolve without re-fetching.
@@ -113,13 +141,69 @@ struct ItemDetailView: View {
         let url: URL
     }
 
+    /// Which name goes ABOVE the photo. Michael, 2026-08-21: *"the company is
+    /// supposed to be above the image and the name is supposed to be below depending
+    /// on the person both business filter."*
+    ///
+    /// The filter can drive this honestly now because his nested-sidebar layout put
+    /// the filter bar directly above the card — the control and the heading it governs
+    /// are on screen together. When this idea first came up the two lived in separate
+    /// views and I argued against coupling them; the layout removed the objection.
+    ///
+    /// **Both**, or no roster at all, is not a coin toss: there is no instruction to
+    /// follow, so the card's own Person/Business toggle decides. That toggle is
+    /// already this app's filing key — it picks the title and the place in the
+    /// alphabet — so it picks the heading too.
+    private var contactLeadsWithCompany: Bool {
+        switch rosterFilter {
+        case .business: return true
+        case .person:   return false
+        default:        return item.isBusinessContact
+        }
+    }
+
+    /// The name above the photo. Falls back to the other name, then the title, so a
+    /// business card with no company typed still leads with something real rather
+    /// than an empty line.
+    private var contactLeadName: String {
+        let first = contactLeadsWithCompany ? item.contactCompanyName : item.contactPersonName
+        let second = contactLeadsWithCompany ? item.contactPersonName : item.contactCompanyName
+        for c in [first, second, item.title] where !c.trimmingCharacters(in: .whitespaces).isEmpty {
+            return c
+        }
+        return item.title
+    }
+
+    /// The name below the photo. Empty when there is no second name, or when it would
+    /// only repeat the one above it.
+    private var contactTrailName: String {
+        let second = contactLeadsWithCompany ? item.contactPersonName : item.contactCompanyName
+        let t = second.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty, t.caseInsensitiveCompare(contactLeadName) != .orderedSame else { return "" }
+        return second
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 // Header / hero image: the first attachment, shown as a banner
                 // across the top of the note. "Set as Header" on any other photo
                 // moves it here.
-                if let heroData = photoList.first {
+                // A CONTACT reads name-first. The photo is a thumbnail here, not a
+                // banner — Michael, 2026-08-21: *"the image was supposed to be a
+                // thumbnail and not as big of a hero image."* A full-bleed hero pushed
+                // a contact's own name below the fold, so you scrolled to find out who
+                // you were looking at.
+                if isContactItem {
+                    ContactNameHeading(text: contactLeadName, isLead: true)
+                    if let heroData = photoList.first {
+                        contactPhotoThumbnail(heroData)
+                            .contextMenu { heroMenu(for: heroData) }
+                    }
+                    if !contactTrailName.isEmpty {
+                        ContactNameHeading(text: contactTrailName, isLead: false)
+                    }
+                } else if let heroData = photoList.first {
                     if isCardItem || isReceiptItem {
                         // A card or receipt scan must be shown whole, first thing —
                         // never cropped into a banner. Tap opens the full-screen
@@ -1346,6 +1430,27 @@ struct ItemDetailView: View {
         } label: {
             Label("Remove Header Image", systemImage: "trash")
         }
+    }
+
+    /// A contact's photo at thumbnail size. Deliberately small and fixed: the point of
+    /// a contact card is the name, and the picture is there to confirm it, not to be
+    /// the page. Tap still opens the full-size viewer.
+    @ViewBuilder private func contactPhotoThumbnail(_ data: Data) -> some View {
+        #if canImport(UIKit)
+        if let img = UIImage(data: data) {
+            Image(uiImage: img).resizable().scaledToFill()
+                .frame(width: 120, height: 120)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .onTapGesture { viewingImage = data }
+        }
+        #else
+        if let img = NSImage(data: data) {
+            Image(nsImage: img).resizable().scaledToFill()
+                .frame(width: 120, height: 120)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .onTapGesture { viewingImage = data }
+        }
+        #endif
     }
 
     /// One attachment row. `data` is the image bytes handed in by value (used for

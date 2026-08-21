@@ -332,15 +332,25 @@ struct VaultTabView: View {
 
     @ViewBuilder private var contactsSplit: some View {
         #if os(macOS)
-        VStack(spacing: 0) {
-            contactsBar
-            HSplitView {
-                folderContent
-                    .frame(minWidth: 260, idealWidth: 320, maxWidth: 480)
-                contactCardPane
-                    .frame(minWidth: 380, maxWidth: .infinity)
-            }
+        // The bar is a SAFE AREA INSET, not a layer stacked on top.
+        //
+        // It was a VStack first, and Michael caught what that did: the roster's first
+        // row and the top of the card's photo showed through it, half-faded — both
+        // panes scroll, and a bar sitting ON them just frosts whatever slides
+        // underneath. As an inset, each pane treats the bar as an edge to stay clear
+        // of, so nothing hides beneath it.
+        //
+        // (He also notes the same frosted-over-content problem was an iOS 27 Messages
+        // bug Apple fixed in beta 5 — so the Liquid Glass scroll-edge treatment is
+        // sharp-edged in general, not only in my stacking. More reason to let the
+        // system handle the edge rather than hand-stack a material over a scroll view.)
+        HSplitView {
+            folderContent
+                .frame(minWidth: 260, idealWidth: 320, maxWidth: 480)
+            contactCardPane
+                .frame(minWidth: 380, maxWidth: .infinity)
         }
+        .safeAreaInset(edge: .top, spacing: 0) { contactsBar }
         #else
         EmptyView()
         #endif
@@ -348,7 +358,9 @@ struct VaultTabView: View {
 
     @ViewBuilder private var contactCardPane: some View {
         if let item = selectedItem {
-            ItemDetailView(item: item) { folder in
+            // The filter travels with the card: it decides which of a contact's two
+            // names leads. Honest here because the bar is directly above this pane.
+            ItemDetailView(item: item, rosterFilter: contactFilter) { folder in
                 selectedFolder = folder
             }
         } else {
