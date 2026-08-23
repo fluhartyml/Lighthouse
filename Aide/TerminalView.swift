@@ -297,8 +297,11 @@ struct TerminalView: View {
                     // Nothing comes back here — the reply arrives on the voice channel,
                     // whenever the session gets round to answering.
                     vaultLock.reschedule(forMinutes: autoLockMinutes)
-                    let stamped = try await session.send(text)
+                    // Register BEFORE sending — see SSHSession.stamped(_:). The echo
+                    // can arrive back while `send` is still awaiting.
+                    let stamped = SSHSession.stamped(text)
                     pendingOwnEchoes.append(stamped)
+                    try await session.send(stamped: stamped)
                     // Never let this grow without bound if an echo goes missing.
                     if pendingOwnEchoes.count > 32 { pendingOwnEchoes.removeFirst() }
                 }

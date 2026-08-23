@@ -179,8 +179,10 @@ actor SSHSession {
     ///
     /// `-l` sends the text literally, so tmux does not interpret words like "Enter"
     /// inside it; the Enter that submits is a separate, deliberate key.
-    @discardableResult
-    func send(_ text: String) async throws -> String {
+    /// Takes the ALREADY-STAMPED line. Stamping happens once, in the caller, so the
+    /// string registered for echo-suppression and the string actually sent can never
+    /// differ — computing it twice would break the match on a minute rollover.
+    func send(stamped: String) async throws {
         guard let client, let destination else { throw SSHSessionError.notConnected }
         _ = client
 
@@ -206,7 +208,6 @@ actor SSHSession {
         // Lighthouse from Shell Citadel. Asked for 2026-08-23: "can yoy differenciate
         // where my messages originate?" Untagged still means Shell Citadel until it
         // gets the matching change.
-        let stamped = "[\(Self.sentStamp()) \(Self.sourceTag)] \(text)"
         let body = Self.shellQuoted(stamped)
 
         // ECHO HIS OWN WORDS INTO THE VOICE FILE so his OTHER devices see them.
@@ -233,7 +234,6 @@ actor SSHSession {
             // using it: "I don't see the echo from the mac terminal."
             + " && printf '%s\\n' \(body) >> \(voice)"
         )
-        return stamped
     }
 
     // MARK: - Finding tmux
@@ -341,6 +341,15 @@ actor SSHSession {
                 }
             }
         }
+    }
+
+    /// The exact line this device will send AND echo. Exposed so the caller can
+    /// register it for suppression BEFORE `send` runs — the echo is written inside
+    /// the same SSH command we await, so the tail can deliver it back before `send`
+    /// returns. Registering afterwards loses that race, which is what put his own
+    /// words on screen twice (Michael, 2026-08-23: "Although it echoes back to me").
+    static func stamped(_ text: String) -> String {
+        "[\(sentStamp()) \(sourceTag)] \(text)"
     }
 
     /// Which machine this came from. Michael, 2026-08-23 — "Mac" as in Macintosh,
