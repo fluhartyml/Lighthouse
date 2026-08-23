@@ -90,10 +90,27 @@ the transcript so Claude can read it. **This is the chunk the port exists for.**
 lighthouse called claudes library."* **Its name is `Claudes Library`** — use that exact string,
 it is his and it is user-facing.
 
-This is the "one folder, and only that folder" design landing before the code does. Everything
-else in the vault stays invisible **by construction rather than by permission**, which is the
-strongest form of the guarantee: Claude sees exactly what he decided to put there. It also means
-chunk 5 has a container waiting for it rather than needing one invented.
+**⚠️ AND HE CORRECTED WHAT IT IS FOR, the same hour — read this before designing around it:**
+
+> *"i want you to have accesss to all photos, all dates, and all notes. i just made that claudes
+> images so i can save relivant photos and screenshots there without having to heart them and
+> they get lost in the noise"*
+
+**The folder is a CURATION boundary, not a permission boundary.** I had built an argument that
+one folder would keep everything else invisible *by construction* — the strongest form of the
+guarantee. **That is not what he wants and it is not what the folder is.** He is solving
+signal-to-noise: favouriting a photo buries it among thousands of favourites, so a dedicated
+folder is an editorial act, not a lock.
+
+**The right analogy, and one he already understands: Claudes Library is his Red band.** The hot
+set, known without being asked for. Everything else — all photos, all dates, all notes — is
+Yellow: available on demand when the topic comes up. Same two-tier shape as the Mind.
+
+**⚠️ The consequence, stated once so it is never inherited silently.** With all photos, dates and
+notes reachable, the intent surface is the whole vault, and an App Intent has no key — anything
+that can run a Shortcut reaches all of it. **On this build that is his decision and it is fine**,
+because it is his personal Swiss army knife on his own devices. **The lighter App Store version
+must decide this in the open, for itself**, where the vault belongs to a stranger. See Part Two.
 
 ---
 
