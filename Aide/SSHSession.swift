@@ -225,7 +225,13 @@ actor SSHSession {
         let voice = Self.remotePath(destination.voicePath)
         _ = try await run(
             "\(tmux) send-keys -t \(session) -l \(body) && \(tmux) send-keys -t \(session) Enter"
-            + " && printf '%s\\n' \(body) >> \(Self.shellQuoted(voice))"
+            // NOT shellQuoted(voice) — remotePath() ALREADY returns a shell-safe
+            // expression ("$HOME"/'.claude-voice/out.txt'). Quoting it again made the
+            // redirect target a literal filename containing quotes and $HOME, so the
+            // echo went nowhere and said nothing. Same silent-wrong-path failure as
+            // the unexpanded tilde on 2026-08-22. Michael caught it the same way, by
+            // using it: "I don't see the echo from the mac terminal."
+            + " && printf '%s\\n' \(body) >> \(voice)"
         )
         return stamped
     }
