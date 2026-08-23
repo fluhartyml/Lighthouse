@@ -206,7 +206,7 @@ actor SSHSession {
         // Lighthouse from Shell Citadel. Asked for 2026-08-23: "can yoy differenciate
         // where my messages originate?" Untagged still means Shell Citadel until it
         // gets the matching change.
-        let stamped = "[\(Self.sentStamp()) LH] \(text)"
+        let stamped = "[\(Self.sentStamp()) \(Self.sourceTag)] \(text)"
         let body = Self.shellQuoted(stamped)
 
         // ECHO HIS OWN WORDS INTO THE VOICE FILE so his OTHER devices see them.
@@ -341,6 +341,18 @@ actor SSHSession {
                 }
             }
         }
+    }
+
+    /// Which machine this came from. Michael, 2026-08-23 — "Mac" as in Macintosh,
+    /// the computer, not a MAC address. Lighthouse runs on both platforms and sends
+    /// through the same tmux session, so without this a message from his desk and a
+    /// message from his pocket are indistinguishable.
+    static var sourceTag: String {
+        #if os(macOS)
+        "Mac"
+        #else
+        "LH"
+        #endif
     }
 
     /// Local time, 24-hour, for the sent-stamp.
