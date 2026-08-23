@@ -47,8 +47,61 @@ private struct Acknowledgements: View {
             Link("Apache License 2.0",
                  destination: URL(string: "https://www.apache.org/licenses/LICENSE-2.0")!)
                 .font(.system(size: 18))
+
+            // ⚠️ REQUIRED, not courtesy. Lighthouse inherited this the moment Citadel
+            // was linked. MIT requires the copyright notice AND the full permission
+            // notice to be included in copies — a credit line does not satisfy it —
+            // and Apache 2.0 §4 carries its own duty for SwiftNIO SSH underneath.
+            // The full texts live in Attribution.swift and open from the link below.
+            Divider().padding(.vertical, 4)
+
+            Text("The Mac connection uses Citadel by Orlandos, licensed under the MIT License, which builds on SwiftNIO SSH by Apple under the Apache License 2.0.")
+                .font(.system(size: 18))
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text(Attribution.disclaimer)
+                .font(.system(size: 18))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Link("github.com/orlandos-nl/Citadel",
+                 destination: URL(string: "https://github.com/orlandos-nl/Citadel")!)
+                .font(.system(size: 18))
+
+            NavigationLink("Full licence texts") {
+                LicenceTextsView()
+            }
+            .font(.system(size: 18))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The whole licence texts, because that is what MIT and Apache 2.0 actually ask for.
+/// Ported from Shell Citadel with the content unchanged — the obligation is identical
+/// and the texts are not ours to paraphrase.
+private struct LicenceTextsView: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                ForEach(Attribution.components) { component in
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(component.name)
+                            .font(.system(size: 18, weight: .semibold))
+                        Text("\(component.license) · \(component.holder)")
+                            .font(.system(size: 18))
+                            .foregroundStyle(.secondary)
+                        Text(component.text)
+                            .font(.system(size: 15, design: .monospaced))
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding()
+        }
+        .navigationTitle("Licences")
     }
 }
 
