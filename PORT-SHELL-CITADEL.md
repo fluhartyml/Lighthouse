@@ -78,7 +78,18 @@ than a compromise.
 
 **Done when:** he can connect and run a command from inside Lighthouse.
 
-### Chunk 4 — the door
+### Chunk 4 — the door  ✅ DONE 2026-08-23, VERIFIED ON HARDWARE
+**His call:** *"Sidebar it is I suppose."* Its own Section above the folder list — NOT a Folder,
+because a Folder here is a view over records and the terminal owns none. It occupies the DETAIL
+pane, not a sheet, which is what makes it a room instead of a utility popup.
+**✅ He tapped it, configured it, connected, and typed to this session from Lighthouse at 13:47.**
+Commits `ef6ae6e` (the room) + `3aa39c7` (the fix below).
+**⚠️ The bug worth keeping:** the first cut made the row a `Button`, and a Button inside a
+`List(selection:)` never fires on iOS — the list eats the tap, and the row had no tag the
+selection could match. Replaced with a tagged row + a `SidebarDestination` enum, which also
+buys the highlight a Button could never have.
+**Still open, his call:** the terminal is NOT behind the vault lock.
+
 Where it lives in the app. **A product decision, his, not mine** — a folder, a tab, a room. It
 is the front door of the apartment, not a utility screen.
 
