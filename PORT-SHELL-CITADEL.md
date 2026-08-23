@@ -86,6 +86,15 @@ is the front door of the apartment, not a utility screen.
 Hand a photo from the vault to the session. Pick a photo in Lighthouse, and its path arrives in
 the transcript so Claude can read it. **This is the chunk the port exists for.**
 
+**🔑 THE FOLDER ALREADY EXISTS — he made it himself, 2026-08-23:** *"i addded an images foder in
+lighthouse called claudes library."* **Its name is `Claudes Library`** — use that exact string,
+it is his and it is user-facing.
+
+This is the "one folder, and only that folder" design landing before the code does. Everything
+else in the vault stays invisible **by construction rather than by permission**, which is the
+strongest form of the guarantee: Claude sees exactly what he decided to put there. It also means
+chunk 5 has a container waiting for it rather than needing one invented.
+
 ---
 
 ## Open, and not to be assumed
