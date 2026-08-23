@@ -74,29 +74,55 @@ struct SidebarView: View {
         }
     }
 
-    private var folderList: some View {
-        List(selection: $selectedFolder) {
-            // The room. Kept above the folders and in its own section so it reads as
-            // a place you go to on purpose, not a toll on the trip to your contacts.
-            Section {
-                Button {
+    /// The sidebar holds two KINDS of destination — the folders, and the terminal
+    /// room — but `ContentView` owns them as two separate pieces of state. This maps
+    /// one `List` selection onto both, so nothing in `ContentView` had to change and
+    /// the detail pane still only ever has one occupant.
+    private var destination: Binding<SidebarDestination?> {
+        Binding(
+            get: {
+                if showTerminal { return .terminal }
+                if let selectedFolder { return .folder(selectedFolder) }
+                return nil
+            },
+            set: { newValue in
+                switch newValue {
+                case .terminal:
                     showTerminal = true
                     selectedFolder = nil
-                } label: {
-                    Label {
-                        HStack {
-                            Text("Terminal")
-                                .font(.system(size: 18))
-                            Spacer()
-                        }
-                    } icon: {
-                        Image(systemName: "apple.terminal")
-                            .foregroundStyle(.blue)
-                    }
-                    .contentShape(Rectangle())
+                case .folder(let folder):
+                    showTerminal = false
+                    selectedFolder = folder
+                case nil:
+                    showTerminal = false
+                    selectedFolder = nil
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(showTerminal ? Color.accentColor : Color.primary)
+            }
+        )
+    }
+
+    private var folderList: some View {
+        List(selection: destination) {
+            // The room. Kept above the folders and in its own section so it reads as
+            // a place you go to on purpose, not a toll on the trip to your contacts.
+            //
+            // ⚠️ It is a TAGGED ROW, not a Button. A Button inside a List that has a
+            // `selection:` binding never fires on iOS — the list's own selection
+            // gesture eats the tap first. The first cut of this was a Button and it
+            // did nothing at all when tapped (Michael, 2026-08-23). Tagging the row
+            // is also what makes it highlight while you are in the room.
+            Section {
+                Label {
+                    HStack {
+                        Text("Terminal")
+                            .font(.system(size: 18))
+                        Spacer()
+                    }
+                } icon: {
+                    Image(systemName: "apple.terminal")
+                        .foregroundStyle(.blue)
+                }
+                .tag(SidebarDestination.terminal)
             }
 
             // The master photo library is a storage layer, not a place you visit.
@@ -121,7 +147,7 @@ struct SidebarView: View {
                     Image(systemName: folder.iconName)
                         .foregroundStyle(.blue)
                 }
-                .tag(folder)
+                .tag(SidebarDestination.folder(folder))
                 .draggable(folder.name)
                 // Long-press (iOS) / right-click (macOS) to edit or delete a
                 // folder. Swipe-to-delete was removed: it was too easy to trigger
@@ -282,4 +308,11 @@ struct SidebarView: View {
         modelContext.delete(folder)
         PhotoReferences.deleteIfUnreferenced(carried, in: modelContext)
     }
+}
+
+/// What the sidebar can be pointed at. A folder is a view over records; the terminal
+/// owns none, which is why it is a separate case rather than a fake Folder.
+enum SidebarDestination: Hashable {
+    case terminal
+    case folder(Folder)
 }
