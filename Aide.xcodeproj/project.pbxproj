@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		C0211936303762C1004A8D63 /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = C0211935303762C1004A8D63 /* FluidAudio */; };
+		C0674CAE303B4D2500CA5477 /* Citadel in Frameworks */ = {isa = PBXBuildFile; productRef = C0674CAD303B4D2500CA5477 /* Citadel */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -70,6 +71,7 @@
 			isa = PBXFrameworksBuildPhase;
 			files = (
 				C0211936303762C1004A8D63 /* FluidAudio in Frameworks */,
+				C0674CAE303B4D2500CA5477 /* Citadel in Frameworks */,
 			);
 		};
 		C00AC9C52FEEF7650091AECA /* Frameworks */ = {
@@ -130,6 +132,7 @@
 			name = Aide;
 			packageProductDependencies = (
 				C0211935303762C1004A8D63 /* FluidAudio */,
+				C0674CAD303B4D2500CA5477 /* Citadel */,
 			);
 			productName = Aide;
 			productReference = C00AC9B72FEEF7640091AECA /* Aide.app */;
@@ -211,6 +214,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				C0211934303762C1004A8D63 /* XCRemoteSwiftPackageReference "FluidAudio" */,
+				C0674CAC303B4D2500CA5477 /* XCRemoteSwiftPackageReference "Citadel" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = C00AC9B82FEEF7640091AECA /* Products */;
@@ -306,7 +310,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Aide/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Lighthouse;
-				INFOPLIST_KEY_NSBonjourServices = "_ssh._tcp";
+				INFOPLIST_KEY_NSBonjourServices = _ssh._tcp;
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Lighthouse connects to your own Mac on your network. Nothing leaves your network, and there is no account or server involved.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
@@ -365,7 +369,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Aide/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Lighthouse;
-				INFOPLIST_KEY_NSBonjourServices = "_ssh._tcp";
+				INFOPLIST_KEY_NSBonjourServices = _ssh._tcp;
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Lighthouse connects to your own Mac on your network. Nothing leaves your network, and there is no account or server involved.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
@@ -662,6 +666,14 @@
 				revision = 8a2bf2c074a227b25baef2185a00faa3f6865d10;
 			};
 		};
+		C0674CAC303B4D2500CA5477 /* XCRemoteSwiftPackageReference "Citadel" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/orlandos-nl/Citadel";
+			requirement = {
+				kind = exactVersion;
+				version = 0.12.1;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -669,6 +681,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = C0211934303762C1004A8D63 /* XCRemoteSwiftPackageReference "FluidAudio" */;
 			productName = FluidAudio;
+		};
+		C0674CAD303B4D2500CA5477 /* Citadel */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0674CAC303B4D2500CA5477 /* XCRemoteSwiftPackageReference "Citadel" */;
+			productName = Citadel;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
