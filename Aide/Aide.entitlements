@@ -26,6 +26,16 @@
 	     socket open in the background. -->
 	<key>com.apple.security.network.server</key>
 	<true/>
+	<!-- macOS App Sandbox: make OUTGOING connections. Required by the Shell Citadel
+	     port (SSH to his Mac). NOTE the asymmetry, because it caused a real trap:
+	     `network.server` above grants LISTENING and does not imply this. CloudKit
+	     works without either, because it goes through a system daemon rather than a
+	     socket this app opens. So before this key was added, the Mac build would
+	     COMPILE GREEN and fail at runtime as "could not reach the Mac" — which reads
+	     exactly like the Mac being asleep or Remote Login being off. iOS ignores the
+	     sandbox keys and uses NSLocalNetworkUsageDescription instead. -->
+	<key>com.apple.security.network.client</key>
+	<true/>
 	<key>com.apple.security.personal-information.photos-library</key>
 	<true/>
 	<!-- macOS App Sandbox: Calendar + Reminders access (EventKit), required to

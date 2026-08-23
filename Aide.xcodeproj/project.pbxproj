@@ -306,6 +306,8 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Aide/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Lighthouse;
+				INFOPLIST_KEY_NSBonjourServices = "_ssh._tcp";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Lighthouse connects to your own Mac on your network. Nothing leaves your network, and there is no account or server involved.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -363,6 +365,8 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Aide/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Lighthouse;
+				INFOPLIST_KEY_NSBonjourServices = "_ssh._tcp";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Lighthouse connects to your own Mac on your network. Nothing leaves your network, and there is no account or server involved.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
