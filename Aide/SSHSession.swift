@@ -198,7 +198,14 @@ actor SSHSession {
         // of his messages arrive together, and without a sent-time Claude cannot tell
         // which are current and which were overtaken minutes ago. Showing them in the
         // app would have solved the wrong half of it.
-        let stamped = "[\(Self.sentStamp())] \(text)"
+        // The stamp is for CLAUDE, not for him (his rule, 2026-08-22: "I don't need to
+        // see the time stamps you do") — it exists so a burst of messages can be
+        // ordered. The SOURCE tag is the same idea: both apps send through the same
+        // tmux session with an identical prefix, so without it Claude cannot tell
+        // Lighthouse from Shell Citadel. Asked for 2026-08-23: "can yoy differenciate
+        // where my messages originate?" Untagged still means Shell Citadel until it
+        // gets the matching change.
+        let stamped = "[\(Self.sentStamp()) LH] \(text)"
         let body = Self.shellQuoted(stamped)
         _ = try await run("\(tmux) send-keys -t \(session) -l \(body) && \(tmux) send-keys -t \(session) Enter")
     }
