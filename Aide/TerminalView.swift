@@ -44,6 +44,18 @@ struct TerminalView: View {
     /// he typed on feels unchanged and the others gain the message.
     @State private var pendingOwnEchoes: [String] = []
 
+    /// The vault's auto-lock, and how long it waits. Terminal typing counts as
+    /// activity — Michael's call, 2026-08-23, after the lock fired underneath him
+    /// mid-conversation: the vault only watched vault interaction, so five minutes
+    /// in the terminal looked identical to five minutes of nothing.
+    @Environment(VaultLock.self) private var vaultLock
+    @AppStorage("autoLockMinutes") private var autoLockMinutes = 5
+
+    /// A reconnect is in flight. Without this the header said "Not connected" and
+    /// nothing else while it was actively reconnecting — reporting a STATE where it
+    /// should have said what was HAPPENING. Same fault as the raw SSH error code.
+    @State private var isReconnecting = false
+
     @AppStorage("connectionProfile") private var storedProfile = Data()
     @Environment(\.scenePhase) private var scenePhase
 
@@ -66,6 +78,11 @@ struct TerminalView: View {
                 ConnectionSettingsView(profile: $profile, password: $password)
             }
             .task { restoreProfile() }
+            // Typing in the room keeps the vault awake.
+            .onChange(of: draft) { _, newValue in
+                guard !newValue.isEmpty else { return }
+                vaultLock.reschedule(forMinutes: autoLockMinutes)
+            }
             .onChange(of: scenePhase) { _, phase in
                 // iOS suspends a backgrounded app within seconds, so the SSH connection
                 // does not survive a trip to another app or a locked screen. The tmux
@@ -73,6 +90,7 @@ struct TerminalView: View {
                 // coming back should just pick the conversation up.
                 guard phase == .active, !connected, !isBusy,
                       profile.isComplete, !password.isEmpty else { return }
+                isReconnecting = true
                 connect()
             }
         }
@@ -99,6 +117,14 @@ struct TerminalView: View {
         #endif
     }
 
+    /// Three states, not two. "Not connected" while a reconnect is running is
+    /// technically true and practically a lie — it reads as broken when it is working.
+    private var connectionLabel: String {
+        if connected { return "Connected" }
+        if isReconnecting { return "Reconnecting…" }
+        return "Not connected"
+    }
+
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: terminalLeading) {
@@ -112,10 +138,10 @@ struct TerminalView: View {
         ToolbarItem(placement: .principal) {
             // The prompt is a connection state, not a `$`. A terminal that is only a
             // costume can say something useful in that spot instead.
-            Label(connected ? "Connected" : "Not connected",
+            Label(connectionLabel,
                   systemImage: connected ? "bolt.horizontal.circle.fill" : "bolt.horizontal.circle")
                 .font(.caption)
-                .foregroundStyle(connected ? .green : .secondary)
+                .foregroundStyle(connected ? .green : (isReconnecting ? .orange : .secondary))
                 .labelStyle(.titleAndIcon)
         }
         ToolbarItem(placement: terminalTrailing) {
@@ -240,6 +266,9 @@ struct TerminalView: View {
                 append(.system, Diagnosis.sentence(for: error, while: .connecting))
             }
             isBusy = false
+            // Cleared on BOTH paths — a failed reconnect that leaves the header
+            // saying "Reconnecting…" forever is worse than the state it replaced.
+            isReconnecting = false
         }
     }
 
@@ -267,6 +296,7 @@ struct TerminalView: View {
                 case .attach:
                     // Nothing comes back here — the reply arrives on the voice channel,
                     // whenever the session gets round to answering.
+                    vaultLock.reschedule(forMinutes: autoLockMinutes)
                     let stamped = try await session.send(text)
                     pendingOwnEchoes.append(stamped)
                     // Never let this grow without bound if an echo goes missing.
