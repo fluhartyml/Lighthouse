@@ -179,7 +179,8 @@ actor SSHSession {
     ///
     /// `-l` sends the text literally, so tmux does not interpret words like "Enter"
     /// inside it; the Enter that submits is a separate, deliberate key.
-    func send(_ text: String) async throws {
+    @discardableResult
+    func send(_ text: String) async throws -> String {
         guard let client, let destination else { throw SSHSessionError.notConnected }
         _ = client
 
@@ -207,7 +208,26 @@ actor SSHSession {
         // gets the matching change.
         let stamped = "[\(Self.sentStamp()) LH] \(text)"
         let body = Self.shellQuoted(stamped)
-        _ = try await run("\(tmux) send-keys -t \(session) -l \(body) && \(tmux) send-keys -t \(session) Enter")
+
+        // ECHO HIS OWN WORDS INTO THE VOICE FILE so his OTHER devices see them.
+        // Michael, 2026-08-23: "my messages from other devices arnt echoed to other
+        // devices." The two directions were never connected: input goes into tmux,
+        // output is read from out.txt, and his own text entered neither — so each
+        // device saw only its own typing plus Claude's replies.
+        //
+        // This belongs in the COMMAND, not in a habit on the Mac side. Same lesson as
+        // speak.sh: an obligation that lives in someone remembering to do it is an
+        // obligation that gets dropped.
+        //
+        // The sending device reads this file too, so it will see its own line come
+        // back. TerminalView suppresses that by matching the stamped string returned
+        // here — which is why this returns it.
+        let voice = Self.remotePath(destination.voicePath)
+        _ = try await run(
+            "\(tmux) send-keys -t \(session) -l \(body) && \(tmux) send-keys -t \(session) Enter"
+            + " && printf '%s\\n' \(body) >> \(Self.shellQuoted(voice))"
+        )
+        return stamped
     }
 
     // MARK: - Finding tmux

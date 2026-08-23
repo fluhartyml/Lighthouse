@@ -37,6 +37,13 @@ struct TerminalView: View {
     /// the one piece of state a fresh-shell-per-command design would otherwise hide.
     @State private var workingDirectory = ""
 
+    /// Lines THIS device sent, waiting to be seen coming back off the voice file.
+    /// The echo added 2026-08-23 means every device sees every message — including
+    /// the one that typed it. Rather than delay his own text until it round-trips,
+    /// it is shown instantly and the returning copy is dropped here, so the device
+    /// he typed on feels unchanged and the others gain the message.
+    @State private var pendingOwnEchoes: [String] = []
+
     @AppStorage("connectionProfile") private var storedProfile = Data()
     @Environment(\.scenePhase) private var scenePhase
 
@@ -260,7 +267,10 @@ struct TerminalView: View {
                 case .attach:
                     // Nothing comes back here — the reply arrives on the voice channel,
                     // whenever the session gets round to answering.
-                    try await session.send(text)
+                    let stamped = try await session.send(text)
+                    pendingOwnEchoes.append(stamped)
+                    // Never let this grow without bound if an echo goes missing.
+                    if pendingOwnEchoes.count > 32 { pendingOwnEchoes.removeFirst() }
                 }
             } catch {
                 append(.system, Diagnosis.sentence(for: error, while: .sending))
@@ -317,7 +327,15 @@ struct TerminalView: View {
 
                 var caughtUp = !(mark > 0 && missed > 0)
                 for try await chunk in lines {
-                    append(.claude, chunk.text)
+                    // Our own echo coming back — already on screen, don't say it twice.
+                    if let i = pendingOwnEchoes.firstIndex(of: chunk.text) {
+                        pendingOwnEchoes.remove(at: i)
+                        VoiceMark.set(chunk.offsetAfter, for: destination)
+                        continue
+                    }
+                    // A line from ANOTHER device is his, not Claude's, and is shown
+                    // as his so the transcript doesn't attribute his words to me.
+                    append(chunk.text.hasPrefix("[") ? .you : .claude, chunk.text)
                     VoiceMark.set(chunk.offsetAfter, for: destination)
                     if !caughtUp && chunk.offsetAfter >= size {
                         caughtUp = true
