@@ -27,6 +27,12 @@ struct SidebarView: View {
     @Binding var showAllNotes: Bool
     /// Opens every dated entry in the vault in one list.
     @Binding var showAllDates: Bool
+    /// Chunk 4 — the terminal is a ROOM, and this is the door to it.
+    /// Michael, 2026-08-23: *"Sidebar it is I suppose."* The sidebar is the hallway,
+    /// so a room should be visible from it. It is deliberately NOT a Folder: in this
+    /// app a Folder is a view over records and the terminal owns none, so a folder row
+    /// would be a lie about the model. It gets its own section instead.
+    @Binding var showTerminal: Bool
     @Environment(\.modelContext) private var modelContext
     @Environment(VaultLock.self) private var vaultLock
     @State private var editingFolder: Folder?
@@ -70,6 +76,29 @@ struct SidebarView: View {
 
     private var folderList: some View {
         List(selection: $selectedFolder) {
+            // The room. Kept above the folders and in its own section so it reads as
+            // a place you go to on purpose, not a toll on the trip to your contacts.
+            Section {
+                Button {
+                    showTerminal = true
+                    selectedFolder = nil
+                } label: {
+                    Label {
+                        HStack {
+                            Text("Terminal")
+                                .font(.system(size: 18))
+                            Spacer()
+                        }
+                    } icon: {
+                        Image(systemName: "apple.terminal")
+                            .foregroundStyle(.blue)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(showTerminal ? Color.accentColor : Color.primary)
+            }
+
             // The master photo library is a storage layer, not a place you visit.
             // It never appears here; it is reached from the overflow menu, behind
             // its own Face ID prompt.

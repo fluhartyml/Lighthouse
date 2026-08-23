@@ -48,6 +48,10 @@ struct VaultTabView: View {
     @State private var showDuplicateReview = false
     @State private var showAllNotes = false
     @State private var showAllDates = false
+    /// Chunk 4 — is the terminal room the current destination? Selecting a folder
+    /// clears it, and entering the room clears the folder selection, so the detail
+    /// pane always has exactly one occupant.
+    @State private var showTerminal = false
 
     var body: some View {
         // Two-column split: folders sidebar + a content column that pushes the
@@ -67,12 +71,18 @@ struct VaultTabView: View {
                 showPhotoLibrary: $showPhotoLibrary,
                 showDuplicateReview: $showDuplicateReview,
                 showAllNotes: $showAllNotes,
-                showAllDates: $showAllDates
+                showAllDates: $showAllDates,
+                showTerminal: $showTerminal
             )
             // Give the folders column enough width that names like "Photos"/"Notes"
             // don't truncate.
             .navigationSplitViewColumnWidth(min: 240, ideal: 280)
         } detail: {
+            // The room occupies the detail pane rather than a sheet, which is what
+            // makes it a room and not a utility popup.
+            if showTerminal {
+                TerminalView()
+            } else {
             NavigationStack {
                 Group {
                     if usesSideBySideContacts {
@@ -113,8 +123,13 @@ struct VaultTabView: View {
                         }
                     }
             }
+            }
         }
         .onChange(of: selectedFolder) { _, _ in contactFilter = .both }
+        // Picking a folder leaves the room. One occupant, always.
+        .onChange(of: selectedFolder) { _, newFolder in
+            if newFolder != nil { showTerminal = false }
+        }
         .sheet(isPresented: $showAsk) {
             AskVaultView { item in
                 // Jump to the tapped source entry.
