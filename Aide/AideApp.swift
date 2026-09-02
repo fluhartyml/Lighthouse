@@ -117,6 +117,7 @@ struct AideApp: App {
                     #if os(macOS)
                     BridgeExport.writeStatus(container: sharedModelContainer,
                                              cloudKitAvailable: cloudKitAvailable)
+                    BridgeExport.writeContent(container: sharedModelContainer)
                     #endif
                 }
         }
