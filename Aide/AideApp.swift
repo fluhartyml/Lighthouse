@@ -110,6 +110,14 @@ struct AideApp: App {
                     // locally in UserDefaults) onto the CloudKit-synced marker
                     // once. Runs after seeding so the marker exists.
                     QuickTagStore.migrateFromAppStorageIfNeeded(container: sharedModelContainer)
+                    // THE BRIDGE (2026-09-02) — hand tmux Claude a plain-file view of
+                    // the vault. Deliberately here and not in `init`: the seeder above
+                    // waits on the CloudKit import, so counts taken before it are
+                    // honestly zero and misleadingly so. macOS only; see BridgeExport.
+                    #if os(macOS)
+                    BridgeExport.writeStatus(container: sharedModelContainer,
+                                             cloudKitAvailable: cloudKitAvailable)
+                    #endif
                 }
         }
         .modelContainer(sharedModelContainer)
