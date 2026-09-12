@@ -125,6 +125,16 @@ struct SidebarView: View {
                 .tag(SidebarDestination.terminal)
             }
 
+            // ⭐ THE VAULT, NOW AN EXPLICITLY NAMED SECTION. Michael, 2026-09-01:
+            // "please make the sidebar divided in two sections."
+            //
+            // WHY THE SPLIT IS STRUCTURAL AND NOT DECORATION. Everything in THIS
+            // section is a SwiftData `Folder` that syncs through CloudKit. The
+            // Health section below is a live shell over HealthKit that persists
+            // NOTHING. The divider is the only thing on screen that tells him which
+            // records are his and which belong to another app.
+            // See Aide/HEALTH-INTEGRATION-MAP.md §7.
+            Section("Lighthouse") {
             // The master photo library is a storage layer, not a place you visit.
             // It never appears here; it is reached from the overflow menu, behind
             // its own Face ID prompt.
@@ -172,6 +182,32 @@ struct SidebarView: View {
                         }
                     }
                 }
+            }
+            }
+
+            // ⭐ THE HEALTH SHELL — the second section, 2026-09-01.
+            //
+            // ⛔ IT IS DELIBERATELY EMPTY OF STRUCTURE. He asked for the SPLIT and
+            // said so plainly when I ran ahead: "you are too far ahead of me on the
+            // sidebar i am just in the making it two parts not what the second part
+            // is divided up into." What goes in here is HIS next decision, not mine.
+            //
+            // ⚠️ AND WHEN IT IS FILLED: NOT as an eighth FolderTemplate. A template
+            // case would look correct here and quietly put health data into the
+            // CloudKit container. His words: "a vault that shells around, encases
+            // the health app data" — the resemblance lives in the VIEW layer only.
+            Section("Health") {
+                Label {
+                    Text("Not connected")
+                        .font(.system(size: 18))
+                        .foregroundStyle(.secondary)
+                } icon: {
+                    Image(systemName: "heart.text.square")
+                        .foregroundStyle(.secondary)
+                }
+                // No .tag() — nothing to navigate to yet, so it must not be
+                // selectable. A row that highlights and opens nothing reads as a bug.
+                .selectionDisabled()
             }
         }
         .sheet(item: $editingFolder) { folder in
