@@ -80,8 +80,15 @@ struct VaultTabView: View {
         } detail: {
             // The room occupies the detail pane rather than a sheet, which is what
             // makes it a room and not a utility popup.
+            // ⛔ THE TERMINAL ROOM IS EMPTY ON PURPOSE, 2026-09-12. His decision:
+            // "instead of doing the dumb terminal on shell citadel, we can add it in
+            // the lighthouse. so we can play around with it and not mess with shell
+            // citadel till it works." The old SSH terminal and its whole stack were
+            // removed to clear the bench; the dumb terminal goes in here.
             if showTerminal {
-                TerminalView()
+                ContentUnavailableView("No terminal yet",
+                                       systemImage: "apple.terminal",
+                                       description: Text("The dumb terminal goes here."))
             } else {
             NavigationStack {
                 Group {
