@@ -499,10 +499,9 @@ struct TerminalRoomView: View {
     /// are independent — that is the behaviour he asked for by name.
     private var composer: some View {
         HStack(spacing: 8) {
-            TextField("Type here", text: $draft, axis: .vertical)
+            TextField("Type here", text: $draft)
                 .textFieldStyle(.plain)
                 .font(font)
-                .lineLimit(1...4)
                 .focused($draftFocused)
                 #if os(iOS)
                 .textInputAutocapitalization(.sentences)
@@ -514,15 +513,14 @@ struct TerminalRoomView: View {
                 // sending it, and he is dyslexic. The correction happens BEFORE the
                 // send, so nothing untouched ever reaches the far side.
                 .autocorrectionDisabled(false)
-                // ⛔ RETURN DOES NOT SEND. His ruling, 2026-09-13: "the return sennds the
-                // send should only send."
+                // ⛔ RETURN DOES NOTHING. Two rulings, 2026-09-13, in order: "the return
+                // sennds the send should only send" — then, when Return was made to insert
+                // a line instead: "you can remove the return" / "its not needed."
                 //
-                // The field is multi-line by design — he composes a sentence here before
-                // it goes anywhere, and autocorrect runs on it. A Return that sends makes
-                // the obvious key for "new line" into the irreversible one, and a message
-                // leaves half-written. The Send button is the only way out, so the
-                // destructive action needs a deliberate reach.
-                .submitLabel(.return)
+                // So the field is single-line and there is no onSubmit. The Send button is
+                // the only way a message leaves, which is the point: the irreversible
+                // action needs a deliberate reach, and the obvious key does not take it.
+                .submitLabel(.done)
 
             Button("Send", action: sendDraft)
                 .buttonStyle(.borderedProminent)
