@@ -78,6 +78,18 @@ final class DumbTerminal {
     /// The last thing that went wrong, kept after the state moves on.
     private(set) var lastNote = ""
 
+    /// The tail of the RAW stream, escapes and all.
+    ///
+    /// ⚠️ A FALLBACK, NOT A FEATURE, AND IT IS ALSO THE INSTRUMENT. Three builds have
+    /// now shipped a black screen while the counter said tens of thousands of characters
+    /// were arriving, and each fix was reasoned rather than measured. Keeping the last
+    /// few thousand characters costs nothing and settles it from one screenshot: if the
+    /// grid is empty the view shows THIS instead, so the screen is never blank again and
+    /// whichever half is broken announces itself.
+    private(set) var rawTail = ""
+
+    private static let rawTailLimit = 4_000
+
     /// Copied from the profile at connect time so a send never reaches for a view's
     /// state. Changing the toggle takes effect on the next connection, which is the
     /// same rule Shell Citadel follows.
@@ -107,6 +119,7 @@ final class DumbTerminal {
         state = .connecting
         emulator.reset()
         charsReceived = 0
+        rawTail = ""
         lastNote = ""
 
         let destination = profile.destination
@@ -179,6 +192,10 @@ final class DumbTerminal {
                     }
                     await MainActor.run {
                         self.charsReceived += text.count
+                        self.rawTail += text
+                        if self.rawTail.count > Self.rawTailLimit {
+                            self.rawTail = String(self.rawTail.suffix(Self.rawTailLimit))
+                        }
                         self.emulator.feed(text)
                     }
                 }

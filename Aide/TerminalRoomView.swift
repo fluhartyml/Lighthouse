@@ -128,14 +128,27 @@ struct TerminalRoomView: View {
             ZStack {
                 Color(white: 0.06)
 
-                if terminal.emulator.revision == 0 && !terminal.state.isLive {
+                if terminal.charsReceived == 0 {
                     Text(placeholder)
                         .font(font)
                         .foregroundStyle(.secondary)
                         .padding(10)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                } else {
+                } else if terminal.emulator.nonBlankCells > 0 {
                     grid
+                } else {
+                    // Bytes arrived and the grid is empty. Rather than show black — which
+                    // is what three builds did while the counter climbed — show the raw
+                    // stream. Ugly, readable, and it proves which half is broken.
+                    ScrollView {
+                        Text(terminal.rawTail)
+                            .font(font)
+                            .foregroundStyle(Color.orange)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(6)
+                    }
+                    .defaultScrollAnchor(.bottom)
                 }
             }
             // Tell the far side how big the screen actually is. Without this tmux keeps
