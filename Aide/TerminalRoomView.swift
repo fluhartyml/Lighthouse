@@ -41,6 +41,18 @@ struct TerminalRoomView: View {
     /// aiming for "near the left" is not precise and the cost of overlap is his session.
     private static let leftEdgeReservedForNavigation: CGFloat = 44
 
+    /// iPhone landscape. `.compact` height is exactly that, and on macOS it is nil, which
+    /// correctly leaves the Mac on the portrait-shaped layout.
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
+    private var isLandscapePhone: Bool {
+        #if os(iOS)
+        verticalSizeClass == .compact
+        #else
+        false
+        #endif
+    }
+
     @State private var terminal = DumbTerminal()
     @State private var scrollback = TerminalScrollback()
     @State private var store = ConnectionProfileStore()
@@ -94,8 +106,18 @@ struct TerminalRoomView: View {
         // dimension: the keyboard takes most of it, and a horizontal strip spends more of
         // what is left. Turned vertical on the right it costs WIDTH instead, which
         // landscape has to spare. He had just reported "there is zero terminal screen."
-        GeometryReader { outer in
-            if outer.size.width > outer.size.height {
+        // ⛔ SIZE CLASS, NOT GeometryReader — and that distinction is a bug he found.
+        //
+        // Detecting landscape with a top-level GeometryReader worked, and it silently
+        // swallowed SwiftUI's KEYBOARD AVOIDANCE: a GeometryReader claims the whole space
+        // and its children never receive the inset, so the compose field and Send sat
+        // UNDERNEATH the keyboard. Michael, 2026-09-13: "tge text im typing and the send
+        // areunder the keyboard."
+        //
+        // `verticalSizeClass == .compact` is iPhone landscape, costs no layout container,
+        // and leaves the keyboard inset intact.
+        Group {
+            if isLandscapePhone {
                 HStack(spacing: 0) {
                     VStack(spacing: 0) {
                         screenView
