@@ -605,10 +605,14 @@ struct TerminalRoomView: View {
 
             Spacer(minLength: 0)
         }
-        .font(.system(size: 15))
-        .padding(.vertical, 8)
+        // ⚠️ TAP TARGETS, NOT DECORATION. His note, 2026-09-13: "those two glyps are too
+        // small but in the perfect spot!" — the placement was right and the size was not.
+        // These are the only two controls on the landscape screen, and he reaches them
+        // one-handed while holding the phone.
+        .font(.system(size: 24))
+        .padding(.vertical, 10)
         .padding(.horizontal, 6)
-        .frame(width: 54)
+        .frame(width: 62)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Color(white: 0.12))
     }
