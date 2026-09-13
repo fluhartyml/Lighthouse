@@ -87,6 +87,13 @@ final class TerminalScrollback {
     /// counter is — but enough to show something is happening.
     private(set) var linesMoved = 0
 
+    /// Wheel events actually written to the wire, and lines the gesture asked for. Two
+    /// separate numbers on purpose: "the gesture is dead" and "the gesture fires and tmux
+    /// ignores it" look identical from outside, and telling them apart by reasoning has
+    /// already cost two builds today.
+    private(set) var eventsSent = 0
+    private(set) var linesRequested = 0
+
     /// What one wheel event is worth, from tmux's own binding:
     /// `WheelUpPane → send-keys -X -N 5 scroll-up`. Read off `list-keys`, not recalled.
     static let linesPerWheelEvent = 5
@@ -117,6 +124,7 @@ final class TerminalScrollback {
     /// - Parameter lines: positive scrolls BACK into history, negative comes forward.
     func scroll(lines: Int) {
         guard farSideWantsMouse(), lines != 0 else { return }
+        linesRequested += lines
         pendingLines += lines
 
         let step = Self.linesPerWheelEvent
@@ -131,6 +139,7 @@ final class TerminalScrollback {
         // like sludge, and tmux reads a burst of reports exactly the same way — which
         // is the half the arrow keys got wrong.
         let at = reportPoint()
+        eventsSent += abs(events)
         sendRaw(String(repeating: TmuxKey.wheel(up: up, col: at.col, row: at.row),
                        count: abs(events)))
 

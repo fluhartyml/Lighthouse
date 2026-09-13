@@ -471,6 +471,7 @@ struct TerminalRoomView: View {
             // that cost a build: the gesture was off and looked identical to a gesture
             // that fires and does nothing.
             Text(canScroll ? (scrollback.isActive ? "scroll:hist" : "scroll:on") : "scroll:off")
+            Text("drag \(scrollback.linesRequested)/whl \(scrollback.eventsSent)")
             if !terminal.lastNote.isEmpty {
                 Text(terminal.lastNote).lineLimit(1).truncationMode(.middle)
             }
