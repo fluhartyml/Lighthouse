@@ -561,6 +561,11 @@ struct TerminalRoomView: View {
 
             Spacer(minLength: 0)
 
+            Button { draftFocused.toggle() } label: {
+                Image(systemName: draftFocused ? "keyboard.chevron.compact.down" : "keyboard")
+            }
+            .buttonStyle(.plain)
+
             Menu { terminalMenu } label: {
                 Image(systemName: "ellipsis.circle")
             }
@@ -588,6 +593,23 @@ struct TerminalRoomView: View {
 
             Menu { terminalMenu } label: {
                 Image(systemName: "ellipsis.circle")
+            }
+            .buttonStyle(.plain)
+
+            // ⌨️ DROP THE KEYBOARD TO READ. His report, 2026-09-13, in landscape:
+            // "i dont see the terminal text while typing i only see my text".
+            //
+            // The keyboard is pinned up on purpose — that was his ask, and it keeps the
+            // grid geometry from changing under him. In PORTRAIT that costs nothing. In
+            // LANDSCAPE the keyboard takes most of the height and the grid is squeezed to
+            // almost nothing, so the pin has to be releasable.
+            //
+            // ⚠️ A BUTTON, NOT AN AUTOMATIC RULE. Dismissing it on his behalf would resize
+            // the PTY and repaint the whole screen at a moment he did not choose.
+            Button { draftFocused.toggle() } label: {
+                Image(systemName: draftFocused
+                      ? "keyboard.chevron.compact.down"
+                      : "keyboard")
             }
             .buttonStyle(.plain)
 
