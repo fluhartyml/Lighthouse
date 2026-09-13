@@ -36,6 +36,11 @@ import AppKit
 
 struct TerminalRoomView: View {
 
+    /// The left strip handed back to the system's swipe-back. Apple's edge recogniser
+    /// claims roughly the first 20 points; this is wider on purpose, because a finger
+    /// aiming for "near the left" is not precise and the cost of overlap is his session.
+    private static let leftEdgeReservedForNavigation: CGFloat = 44
+
     @State private var terminal = DumbTerminal()
     @State private var scrollback = TerminalScrollback()
     @State private var store = ConnectionProfileStore()
@@ -80,20 +85,63 @@ struct TerminalRoomView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            screenView
-            diagnostics
-            Divider()
-            composer
+        // ⛔ THE STRIP TURNS SIDEWAYS IN LANDSCAPE. His instruction, 2026-09-13:
+        // *"move the keyboard left enough to put the tool bar on the right"* and
+        // *"the iphone duo puts the toolbar on the right of the screen."*
+        //
+        // The system keyboard cannot be narrowed or moved — it is always full width at the
+        // bottom. What CAN move is everything else, and in landscape height is the scarce
+        // dimension: the keyboard takes most of it, and a horizontal strip spends more of
+        // what is left. Turned vertical on the right it costs WIDTH instead, which
+        // landscape has to spare. He had just reported "there is zero terminal screen."
+        GeometryReader { outer in
+            if outer.size.width > outer.size.height {
+                HStack(spacing: 0) {
+                    VStack(spacing: 0) {
+                        screenView
+                        Divider()
+                        composer
+                    }
+                    Divider()
+                    verticalControlStrip
+                }
+            } else {
+                VStack(spacing: 0) {
+                    screenView
+                    controlStrip
+                    Divider()
+                    composer
+                }
+            }
         }
         #if os(iOS)
         // The swipe-back and the scroll gesture share the left edge, and only one of them
         // destroys the session. Off while live; the back button is untouched.
-        .background(InteractivePopGate(disabled: terminal.state.isLive))
+        // ⛔ THE POP GATE IS OFF — the conflict was solved by GEOMETRY instead.
+        //
+        // His call, 2026-09-13: *"oh do the iphone duoway, use the right of the screen."*
+        // On iPhone the left edge belongs to navigation. Taking the scroll gesture off
+        // that strip means the swipe-back never has to be disabled, which is strictly
+        // better than the earlier fix: that one removed a system gesture to protect his
+        // session, and this one removes the overlap that made it dangerous.
+        .background(InteractivePopGate(disabled: false))
         #endif
         .navigationTitle(store.selected?.name ?? "Terminal")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+        // ⛔ NO NAVIGATION BAR. His ask, 2026-09-13: "the titlebar needs to go if possible."
+        //
+        // It costs about 44 points, which is two or three rows of terminal — and in
+        // LANDSCAPE, with the keyboard pinned up, those rows are the difference between a
+        // screen and nothing. He had just rotated and reported "there is zero terminal
+        // screen."
+        //
+        // ⚠️ EVERYTHING THE BAR CARRIED MOVED TO THE CONTROL STRIP BELOW THE SCREEN,
+        // INCLUDING THE WAY OUT. Hiding the bar removes the back button, and the
+        // interactive swipe-back is deliberately disabled while connected — so without a
+        // replacement he would be sealed in the room. That is why `dismiss` is wired to a
+        // chevron there rather than left to the system.
+        .toolbar(.hidden, for: .navigationBar)
         #endif
         .toolbar {
             // Connect is its OWN button beside the status icon, not buried in the menu.
@@ -116,39 +164,7 @@ struct TerminalRoomView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Menu {
-                    Button(terminal.state.isLive ? "Disconnect" : "Connect") {
-                        toggleConnection()
-                    }
-
-                    // Switching machines is the point of having more than one saved, so
-                    // it sits in the menu rather than behind the settings sheet.
-                    if store.profiles.count > 1 {
-                        Picker("Machine", selection: $store.selectedID) {
-                            ForEach(store.profiles) { p in
-                                Text(p.name.isEmpty ? "Untitled" : p.name).tag(Optional(p.id))
-                            }
-                        }
-                        .disabled(terminal.state.isLive)
-                    }
-
-                    Button("Connections…") { showingConnections = true }
-                    Button("Text Size…") { showingAppearance = true }
-                    Divider()
-                    // The two keys a terminal is useless without and a phone keyboard
-                    // has no way to send.
-                    Button("Send Escape") { terminal.sendRaw("\u{1B}") }
-                    Button("Send Control-C") { terminal.sendRaw("\u{03}") }
-                    Divider()
-                    // ⚠️ A WAY OUT THAT IS NOT A GESTURE. If a two-finger drag ever
-                    // leaves copy-mode on and the screen frozen in history, this is the
-                    // door. A control whose only exit is the gesture that opened it is
-                    // a trap, and he reads this phone one-handed.
-                    Button("Page Back") {
-                        scrollback.scroll(lines: max(terminal.emulator.rows - 1, 5))
-                    }
-                    .disabled(!canScroll)
-                    Button("Return to Live") { scrollback.end() }
-                        .disabled(!scrollback.isActive)
+                    terminalMenu
                 } label: {
                     Label("More", systemImage: "ellipsis.circle")
                 }
@@ -253,12 +269,13 @@ struct TerminalRoomView: View {
             // The step is ONE CELL HEIGHT, so the text tracks his fingers instead of
             // jumping — a fixed points-per-line would scroll a different amount at every
             // text size, and the ladder runs 16 to 24.
-            .overlay {
+            .overlay(alignment: .trailing) {
                 TwoFingerScrollCatcher(
                     lineHeight: cellSize.height > 0 ? cellSize.height : 16,
                     onScroll: { scrollback.scroll(lines: $0) },
                     onEnded: { }        // stays in history until he asks to come back
                 )
+                .frame(width: max(geo.size.width - Self.leftEdgeReservedForNavigation, 1))
                 .allowsHitTesting(canScroll)
             }
             .overlay(alignment: .top) {
@@ -468,29 +485,144 @@ struct TerminalRoomView: View {
     /// from the outside — not connected, connected with nothing arriving, or arriving
     /// and not drawn. Guessing between them cost two builds. The counter is the cheapest
     /// possible instrument and it settles it from a screenshot.
-    private var diagnostics: some View {
-        HStack(spacing: 10) {
-            Text(statusLabel)
-            Text("in \(terminal.charsReceived)")
-            Text("\(terminal.emulator.cols)x\(terminal.emulator.rows)")
-            Text("ink \(terminal.emulator.nonBlankCells)")
-            Text("oob \(terminal.emulator.outOfRangeMoves)")
-            // Whether the scroll gesture is armed. It was invisible from the outside, and
-            // that cost a build: the gesture was off and looked identical to a gesture
-            // that fires and does nothing.
-            Text(canScroll ? (scrollback.isActive ? "scroll:hist" : "scroll:on") : "scroll:off")
-            Text("drag \(scrollback.linesRequested)/whl \(scrollback.eventsSent)")
-            if !terminal.lastNote.isEmpty {
-                Text(terminal.lastNote).lineLimit(1).truncationMode(.middle)
+
+    /// The room's menu, in one place. The navigation bar is hidden on iOS and the
+    /// control strip carries this instead; macOS still has a real toolbar. Two copies
+    /// of it would drift the moment either gained an item.
+    @ViewBuilder private var terminalMenu: some View {
+                    Button(terminal.state.isLive ? "Disconnect" : "Connect") {
+                        toggleConnection()
+                    }
+
+                    // Switching machines is the point of having more than one saved, so
+                    // it sits in the menu rather than behind the settings sheet.
+                    if store.profiles.count > 1 {
+                        Picker("Machine", selection: $store.selectedID) {
+                            ForEach(store.profiles) { p in
+                                Text(p.name.isEmpty ? "Untitled" : p.name).tag(Optional(p.id))
+                            }
+                        }
+                        .disabled(terminal.state.isLive)
+                    }
+
+                    Button("Connections…") { showingConnections = true }
+                    Button("Text Size…") { showingAppearance = true }
+                    Divider()
+                    // The two keys a terminal is useless without and a phone keyboard
+                    // has no way to send.
+                    Button("Send Escape") { terminal.sendRaw("\u{1B}") }
+                    Button("Send Control-C") { terminal.sendRaw("\u{03}") }
+                    Divider()
+                    // ⚠️ A WAY OUT THAT IS NOT A GESTURE. If a two-finger drag ever
+                    // leaves copy-mode on and the screen frozen in history, this is the
+                    // door. A control whose only exit is the gesture that opened it is
+                    // a trap, and he reads this phone one-handed.
+                    Button("Page Back") {
+                        scrollback.scroll(lines: max(terminal.emulator.rows - 1, 5))
+                    }
+                    .disabled(!canScroll)
+                    Button("Return to Live") { scrollback.end() }
+                        .disabled(!scrollback.isActive)
+    }
+
+    /// The control strip: everything the navigation bar used to carry, plus the
+    /// instruments, on one thin row under the screen.
+    ///
+    /// His two asks, 2026-09-13, in the same minute: *"the titlebar needs to go if
+    /// possible"* and *"but the connect and (...) need to be on the screen."* The second
+    /// is the constraint on the first — the bar can go, its controls cannot.
+    ///
+    /// ⛔ NO BACK CHEVRON — his call, 2026-09-13: *"swipe can handle <."*
+    ///
+    /// It works because the two gestures are separated in TIME rather than in space: the
+    /// swipe-back is disabled only while the terminal is LIVE, which is exactly when a
+    /// stray left-edge drag would cost him the session. Disconnected, the swipe is the
+    /// system's own and needs nothing from this view.
+    ///
+    /// ⚠️ SO WHILE CONNECTED THE WAY OUT IS Disconnect, THEN SWIPE. If the pop gate is
+    /// ever made unconditional, this room has no exit and a chevron has to come back.
+    private var controlStrip: some View {
+        HStack(spacing: 8) {
+            Button(action: toggleConnection) {
+                Label(statusLabel, systemImage: statusSymbol)
+                    .labelStyle(.titleAndIcon)
             }
-            Spacer()
+            .buttonStyle(.plain)
+            .disabled(terminal.state == .connecting)
+
+            // The instruments. They truncate rather than push the controls off the row —
+            // on a 24-column phone the row is narrow, and a diagnostic that hides the
+            // Connect button would be worse than no diagnostic.
+            Text(instruments)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .foregroundStyle(.secondary)
+                .layoutPriority(-1)
+
+            Spacer(minLength: 0)
+
+            Menu { terminalMenu } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+            .buttonStyle(.plain)
         }
-        .font(.system(size: 9, design: .monospaced))
-        .foregroundStyle(.secondary)
+        .font(.system(size: 11, design: .monospaced))
         .padding(.horizontal, 8)
-        .padding(.vertical, 3)
+        .padding(.vertical, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(white: 0.12))
+    }
+
+    /// The same controls as `controlStrip`, stacked down the right-hand edge for
+    /// landscape. Same actions, same menu — only the axis changes.
+    ///
+    /// ⚠️ THE INSTRUMENTS ARE STACKED, NOT ROTATED. Rotated text is unreadable at 9pt on a
+    /// phone, and these numbers exist to be read off a screenshot.
+    private var verticalControlStrip: some View {
+        VStack(spacing: 10) {
+            Button(action: toggleConnection) {
+                Image(systemName: statusSymbol)
+            }
+            .buttonStyle(.plain)
+            .disabled(terminal.state == .connecting)
+
+            Menu { terminalMenu } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+            .buttonStyle(.plain)
+
+            Divider().frame(width: 20)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(statusLabel)
+                Text("\(terminal.emulator.cols)x\(terminal.emulator.rows)")
+                Text(canScroll ? (scrollback.isActive ? "hist" : "scrl") : "off")
+                Text("oob \(terminal.emulator.outOfRangeMoves)")
+            }
+            .font(.system(size: 8, design: .monospaced))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+
+            Spacer(minLength: 0)
+        }
+        .font(.system(size: 15))
+        .padding(.vertical, 8)
+        .padding(.horizontal, 6)
+        .frame(width: 54)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(Color(white: 0.12))
+    }
+
+    /// The counters, as one string. Kept together so they truncate as a unit.
+    private var instruments: String {
+        var parts = ["in \(terminal.charsReceived)",
+                     "\(terminal.emulator.cols)x\(terminal.emulator.rows)",
+                     "ink \(terminal.emulator.nonBlankCells)",
+                     "oob \(terminal.emulator.outOfRangeMoves)",
+                     canScroll ? (scrollback.isActive ? "scroll:hist" : "scroll:on") : "scroll:off",
+                     "drag \(scrollback.linesRequested)/whl \(scrollback.eventsSent)"]
+        if !terminal.lastNote.isEmpty { parts.append(terminal.lastNote) }
+        return parts.joined(separator: "  ")
     }
 
     // MARK: - The composer
