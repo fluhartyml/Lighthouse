@@ -577,6 +577,10 @@ struct TerminalRoomView: View {
                     .labelStyle(.titleAndIcon)
             }
             .buttonStyle(.plain)
+            // ⚠️ THE CONTROLS DO NOT WEAR THE DIAGNOSTIC'S FONT. They shared the strip's
+            // 11pt monospace, which is right for numbers and far too small for a thing you
+            // tap. His words, 2026-09-13: "its so itsy tinnny wheny."
+            .font(.system(size: 19))
             .fixedSize()
             .layoutPriority(1)
             .disabled(terminal.state == .connecting)
@@ -585,6 +589,7 @@ struct TerminalRoomView: View {
             // on a 24-column phone the row is narrow, and a diagnostic that hides the
             // Connect button would be worse than no diagnostic.
             Text(instruments)
+                .font(.system(size: 10, design: .monospaced))
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .foregroundStyle(.secondary)
@@ -596,6 +601,7 @@ struct TerminalRoomView: View {
                 Image(systemName: draftFocused ? "keyboard.chevron.compact.down" : "keyboard")
             }
             .buttonStyle(.plain)
+            .font(.system(size: 19))
             .fixedSize()
             .layoutPriority(1)
 
@@ -603,6 +609,7 @@ struct TerminalRoomView: View {
                 Image(systemName: "ellipsis.circle")
             }
             .buttonStyle(.plain)
+            .font(.system(size: 19))
             .fixedSize()
             .layoutPriority(1)
         }
