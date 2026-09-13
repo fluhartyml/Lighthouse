@@ -100,6 +100,7 @@ struct ConnectionSettingsView: View {
                                 .plainEntry()
                         }
                         Toggle("Stamp messages", isOn: $profile.stampMessages)
+                        Toggle("Claim window size", isOn: $profile.claimWindowSize)
                     } header: {
                     Text("Advanced")
                 } footer: {
@@ -107,7 +108,7 @@ struct ConnectionSettingsView: View {
                         // at his word — "i dont want the spoken text out.txt dumber
                         // terminal only." The voice channel is Shell Citadel's job; this
                         // room is a terminal and nothing else.
-                        Text("Stamping prefixes what you send with the time, “LH”, and this build number — so a bug reported from the phone already names the build that produced it. Run `tmux ls` on the Mac to see session names. They were renamed on 2026-09-13 — the MacBook is “MB Claude” and the Mac mini is “LabA Claude”, because two machines both answering to “claude” meant an attach could not tell you which one you had reached.")
+                        Text("Claiming the window size makes tmux follow this phone instead of the smallest attached screen — which shrinks the Mac window you are sitting at. Stamping prefixes what you send with the time, “LH”, and this build number — so a bug reported from the phone already names the build that produced it. Run `tmux ls` on the Mac to see session names. They were renamed on 2026-09-13 — the MacBook is “MB Claude” and the Mac mini is “LabA Claude”, because two machines both answering to “claude” meant an attach could not tell you which one you had reached.")
                     }
                 }
             }

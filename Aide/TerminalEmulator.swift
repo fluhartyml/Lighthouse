@@ -137,18 +137,24 @@ final class TerminalEmulator {
         revision &+= 1
     }
 
-    /// Resize the grid, keeping what fits.
+    /// Resize the grid. **The old contents are discarded, deliberately.**
     ///
-    /// Content is preserved from the TOP rather than the bottom because the far side
-    /// redraws anyway; the only job here is to not crash and not flash empty.
+    /// ⛔ DO NOT "PRESERVE WHAT FITS". The first version copied cells across by index and
+    /// it looked reasonable for about a minute: text laid out for 32 columns stayed
+    /// sitting in a 29-column grid, so old lines survived alongside new ones and tmux's
+    /// status bar appeared split — an "M" stranded at the end of one row and "B Claude"
+    /// starting the next.
+    ///
+    /// A terminal is not a document. The far side owns the screen, gets SIGWINCH from
+    /// the resize we just sent it, and repaints everything. Anything kept here is by
+    /// definition laid out for a width that no longer exists, and it cannot be reflowed
+    /// because the line breaks were the far side's decision, not ours. A blank frame
+    /// before the repaint is the correct cost.
     func resize(rows newRows: Int, cols newCols: Int) {
         guard newRows > 0, newCols > 0, newRows != rows || newCols != cols else { return }
-        var next = Array(repeating: Array(repeating: TerminalCell.blank, count: newCols),
-                         count: newRows)
-        for r in 0..<min(rows, newRows) {
-            for c in 0..<min(cols, newCols) { next[r][c] = grid[r][c] }
-        }
-        grid = next
+        grid = Array(repeating: Array(repeating: TerminalCell.blank, count: newCols),
+                     count: newRows)
+        if alternate { primaryGrid = nil; primaryCursor = nil }
         rows = newRows; cols = newCols
         scrollTop = 0; scrollBottom = newRows - 1
         cursorRow = min(cursorRow, newRows - 1)

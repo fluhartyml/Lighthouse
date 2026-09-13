@@ -135,6 +135,22 @@ struct ConnectionProfile: Codable, Equatable, Sendable, Identifiable {
     /// it. Shell Citadel defaults it off for the same reason.
     var stampMessages: Bool = false
 
+    /// Ask tmux to follow THIS client's size instead of the smallest attached one.
+    ///
+    /// His principle, 2026-09-13: "its control we need to keep control of the app so it
+    /// does what we want it to do" / "micro manage the app."
+    ///
+    /// ⚠️ THE DEFAULT IS THE POINT. tmux sizes a window to the SMALLEST attached client,
+    /// so a phone and a Mac negotiate behind us and neither gets what it asked for. This
+    /// sets `window-size latest` on attach, which hands the decision to whichever client
+    /// was last active — the phone, while he is holding it.
+    ///
+    /// ⛔ OFF BY DEFAULT, because it changes an option on HIS running session and shrinks
+    /// the Mac window he is sitting in front of. An earlier build did it silently and it
+    /// was removed the same morning — "screen sixe does not matter yet". A toggle is the
+    /// difference between the app deciding and him deciding.
+    var claimWindowSize: Bool = false
+
 
     // MARK: - Decoding that survives the model growing
     //
@@ -161,6 +177,7 @@ struct ConnectionProfile: Codable, Equatable, Sendable, Identifiable {
         startingDirectory = try c.decodeIfPresent(String.self, forKey: .startingDirectory) ?? ""
         tmuxSession = try c.decodeIfPresent(String.self, forKey: .tmuxSession) ?? "claude"
         stampMessages = try c.decodeIfPresent(Bool.self, forKey: .stampMessages) ?? false
+        claimWindowSize = try c.decodeIfPresent(Bool.self, forKey: .claimWindowSize) ?? false
     }
 
     var isComplete: Bool {

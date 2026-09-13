@@ -50,6 +50,9 @@ struct TerminalRoomView: View {
 
     @FocusState private var draftFocused: Bool
 
+    /// Remembered so a font change can re-measure without waiting for a layout pass.
+    @State private var lastScreenSize: CGSize = .zero
+
     private var font: Font {
         (TerminalFont(rawValue: fontName) ?? .systemMono).font(size: fontSize)
     }
@@ -119,9 +122,22 @@ struct TerminalRoomView: View {
         .sheet(isPresented: $showingConnections) {
             NavigationStack { ConnectionsListView(store: store) }
         }
+        // A new face or size changes the cell metrics, so the grid and the far side
+        // both need the new column count — not just a repaint at the old one.
+        // ⌨️ THE KEYBOARD STAYS UP, ON PURPOSE. His ask, 2026-09-13: "we need to have the
+        // keyboard always showing so it doesnt hide". It is not only convenience — a
+        // keyboard that comes and goes changes the view's height, which changes the row
+        // count, which resizes the PTY and makes tmux repaint the whole screen. Every
+        // dismissal was a full redraw and a different geometry. Pinning it makes the
+        // grid stable.
+        .onAppear { draftFocused = true }
+        .onChange(of: terminal.state) { _, _ in draftFocused = true }
+        .onChange(of: fontName) { _, _ in remeasure() }
+        .onChange(of: fontSize) { _, _ in remeasure() }
         .sheet(isPresented: $showingAppearance) {
             NavigationStack {
-                TerminalAppearanceView(fontSize: $fontSize, fontName: $fontName)
+                TerminalAppearanceView(fontSize: $fontSize, fontName: $fontName,
+                                       screenSize: lastScreenSize)
             }
             .presentationDetents([.medium])
         }
@@ -253,6 +269,13 @@ struct TerminalRoomView: View {
         }
     }
 
+    /// Re-run the measurement against the last known view size.
+    private func remeasure() {
+        let size = lastScreenSize
+        guard size.width > 0 else { return }
+        DispatchQueue.main.async { resize(for: size) }
+    }
+
     /// Work out how many rows and columns fit, and tell both sides.
     ///
     /// ⚠️ The measuring font is behind a platform check. `UIFont` does not exist on the
@@ -260,13 +283,13 @@ struct TerminalRoomView: View {
     /// with UIFont alone compiles cleanly for the phone and breaks the Mac build, which
     /// is the `#if os(iOS)` trap this project has already paid for repeatedly.
     private func resize(for size: CGSize) {
-        #if canImport(UIKit)
-        let probe = UIFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        lastScreenSize = size
+        let face = TerminalFont(rawValue: fontName) ?? .systemMono
+        let probe = face.platformFont(size: fontSize)
         let cellW = ("0" as NSString).size(withAttributes: [.font: probe]).width
+        #if canImport(UIKit)
         let cellH = probe.lineHeight
         #else
-        let probe = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
-        let cellW = ("0" as NSString).size(withAttributes: [.font: probe]).width
         let cellH = probe.ascender - probe.descender + probe.leading
         #endif
         guard cellW > 0, cellH > 0 else { return }
@@ -416,10 +439,50 @@ enum TerminalFont: String, CaseIterable, Identifiable {
         case .courier:    return .custom("Courier New", fixedSize: size)
         }
     }
+
+    /// The SAME face, as a platform font, for measuring.
+    ///
+    /// ⛔ MEASURE WHAT YOU DRAW. His catch, 2026-09-13: "i think the slider may be
+    /// competing with the word wrap." Not competing — DISAGREEING. The column count was
+    /// measured with UIFont.monospacedSystemFont no matter which face was selected, so
+    /// picking Menlo or Courier sized the grid for SF Mono's advance width and drew with
+    /// a different one. Every column was then slightly wrong, and the error accumulated
+    /// across the row until it wrapped.
+    ///
+    /// A named font that is not installed returns nil rather than erroring, so the
+    /// fallback is the system mono — the same face `font(size:)` would have drawn after
+    /// the system substituted it.
+    #if canImport(UIKit)
+    func platformFont(size: Double) -> UIFont {
+        switch self {
+        case .systemMono: return .monospacedSystemFont(ofSize: size, weight: .regular)
+        case .menlo:      return UIFont(name: "Menlo", size: size)
+                                 ?? .monospacedSystemFont(ofSize: size, weight: .regular)
+        case .courier:    return UIFont(name: "Courier New", size: size)
+                                 ?? .monospacedSystemFont(ofSize: size, weight: .regular)
+        }
+    }
+    #else
+    func platformFont(size: Double) -> NSFont {
+        switch self {
+        case .systemMono: return .monospacedSystemFont(ofSize: size, weight: .regular)
+        case .menlo:      return NSFont(name: "Menlo", size: size)
+                                 ?? .monospacedSystemFont(ofSize: size, weight: .regular)
+        case .courier:    return NSFont(name: "Courier New", size: size)
+                                 ?? .monospacedSystemFont(ofSize: size, weight: .regular)
+        }
+    }
+    #endif
 }
 
-/// Font face and size. Both a slider and a number, because he asked for "a slider or
-/// number input" — the slider is for finding it, the stepper for landing on it.
+/// Font face and size — in FIXED STEPS, not a continuous slider.
+///
+/// His reasoning, 2026-09-13: "we need to incriment the text sizes so it knows the text
+/// size so it can anticipate the rows vs colums." A continuous slider produced a new
+/// cell width on every tick, and every tick recomputed the column count and resized the
+/// PTY — so dragging it made tmux repaint the whole screen dozens of times, at sizes
+/// nobody would ever choose. A short ladder of sizes means a small set of known
+/// geometries, and the sheet can show which one each size produces BEFORE it is chosen.
 ///
 /// `fixedSize` on the custom fonts is deliberate: these must NOT scale with Dynamic
 /// Type, or the size he picks here is not the size he gets.
@@ -427,10 +490,35 @@ struct TerminalAppearanceView: View {
 
     @Binding var fontSize: Double
     @Binding var fontName: String
+    /// The screen area the grid has to live in, so the preview can be truthful rather
+    /// than theoretical.
+    let screenSize: CGSize
+
     @Environment(\.dismiss) private var dismiss
+
+    /// The ladder. Spaced by what is actually legible on a phone rather than by
+    /// arithmetic — one point apart at the small end where it matters, wider at the top
+    /// where it does not.
+    static let sizes: [Double] = [8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 24]
 
     private var selection: TerminalFont {
         TerminalFont(rawValue: fontName) ?? .systemMono
+    }
+
+    /// What grid this size would actually produce. The same arithmetic the terminal
+    /// uses, so the number shown is the number he gets.
+    private func geometry(for size: Double) -> (cols: Int, rows: Int)? {
+        guard screenSize.width > 0 else { return nil }
+        let probe = selection.platformFont(size: size)
+        let cellW = ("0" as NSString).size(withAttributes: [.font: probe]).width
+        #if canImport(UIKit)
+        let cellH = probe.lineHeight
+        #else
+        let cellH = probe.ascender - probe.descender + probe.leading
+        #endif
+        guard cellW > 0, cellH > 0 else { return nil }
+        return (max(20, Int((screenSize.width - 10) / cellW) - 1),
+                max(6, Int(screenSize.height / cellH)))
     }
 
     var body: some View {
@@ -443,27 +531,37 @@ struct TerminalAppearanceView: View {
                 }
             }
 
-            Section("Size") {
-                HStack {
-                    Slider(value: $fontSize, in: 7...28, step: 0.5)
-                    Stepper(value: $fontSize, in: 7...28, step: 0.5) {
-                        Text(String(format: "%.1f", fontSize))
-                            .monospacedDigit()
-                            .frame(minWidth: 42, alignment: .trailing)
+            Section {
+                Picker("Size", selection: $fontSize) {
+                    ForEach(Self.sizes, id: \.self) { size in
+                        HStack {
+                            Text(String(Int(size)))
+                            if let g = geometry(for: size) {
+                                Spacer()
+                                Text("\(g.cols)x\(g.rows)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .tag(size)
                     }
-                    .labelsHidden()
-                    Text(String(format: "%.1f", fontSize))
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
                 }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } header: {
+                Text("Size")
+            } footer: {
+                Text("Each size shows the terminal it produces — columns by rows. "
+                     + "Eighty columns is a full-width terminal; below about thirty, "
+                     + "long lines are cut off rather than wrapped.")
             }
 
             Section("Preview") {
-                // A real 80-column ruler, because the only question that matters is
-                // how much of a terminal line fits before it wraps.
-                Text("0123456789012345678901234567890123456789"
-                     + "0123456789012345678901234567890123456789")
+                // A real column ruler, because the only question that matters is how
+                // much of a terminal line survives before it is cut.
+                Text(String(repeating: "0123456789", count: 8))
                     .font(selection.font(size: fontSize))
+                    .lineLimit(1)
                     .foregroundStyle(Color.green)
                     .padding(6)
                     .frame(maxWidth: .infinity, alignment: .leading)

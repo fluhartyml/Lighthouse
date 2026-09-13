@@ -94,6 +94,7 @@ final class DumbTerminal {
     /// state. Changing the toggle takes effect on the next connection, which is the
     /// same rule Shell Citadel follows.
     private var stampMessages = false
+    private var claimWindowSize = false
 
     private var client: SSHClient?
     private var writer: TTYStdinWriter?
@@ -124,6 +125,7 @@ final class DumbTerminal {
 
         let destination = profile.destination
         stampMessages = profile.stampMessages
+        claimWindowSize = profile.claimWindowSize
 
         do {
             let client = try await SSHClient.connect(
@@ -180,9 +182,16 @@ final class DumbTerminal {
                 // command, because we are already inside the terminal — this is a
                 // person typing, which is the whole point.
                 //
-                // Nothing but the attach. No options set, no config touched.
+                // Nothing but the attach unless he has explicitly claimed the size.
+                // `window-size latest` is sent BEFORE attaching — set afterwards it would
+                // already have shrunk his Mac to phone width once.
+                let target = Self.shellQuoted(session)
+                let claim = await MainActor.run { self.claimWindowSize }
+                let prefix = claim
+                    ? "tmux set-option -t \(target) window-size latest 2>/dev/null; "
+                    : ""
                 try await outbound.write(ByteBuffer(string:
-                    "tmux attach -t \(Self.shellQuoted(session))\r"))
+                    "\(prefix)tmux attach -t \(target)\r"))
 
                 for try await chunk in inbound {
                     let text: String
