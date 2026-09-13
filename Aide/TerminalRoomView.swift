@@ -66,6 +66,18 @@ struct TerminalRoomView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .toolbar {
+            // Connect is its OWN button beside the status icon, not buried in the menu.
+            // His note, 2026-09-13: "Connect should be near the lightning bolt or
+            // something." It is the one control this room exists for and it was two taps
+            // deep behind an icon that only reported state.
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    toggleConnection()
+                } label: {
+                    Label(statusLabel, systemImage: statusSymbol)
+                }
+                .disabled(terminal.state == .connecting)
+            }
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button(terminal.state.isLive ? "Disconnect" : "Connect") {
@@ -91,7 +103,7 @@ struct TerminalRoomView: View {
                     Button("Send Escape") { terminal.sendRaw("\u{1B}") }
                     Button("Send Control-C") { terminal.sendRaw("\u{03}") }
                 } label: {
-                    Label(statusLabel, systemImage: statusSymbol)
+                    Label("More", systemImage: "ellipsis.circle")
                 }
             }
         }

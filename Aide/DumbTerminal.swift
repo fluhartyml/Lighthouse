@@ -209,7 +209,22 @@ final class DumbTerminal {
         guard let writer, state.isLive else { return }
         let body = stampMessages ? "[\(Self.clock()) LH \(BuildStamp.number)] \(line)" : line
         Task {
-            try? await writer.write(ByteBuffer(string: body + "\r"))
+            // ⛔ THE RETURN IS A SEPARATE WRITE, AND THE PAUSE IS LOAD-BEARING.
+            //
+            // "And when I press send i had to press enter on my mac" — the text landed
+            // in the prompt and just sat there. Sending `body + "\r"` in ONE write is a
+            // single burst arriving in one read on the far side, and a full-screen TUI
+            // reads that as PASTED TEXT: the carriage return becomes a character in the
+            // pasted block rather than the Return key. That is the whole reason a paste
+            // of several lines does not submit itself.
+            //
+            // Shell Citadel arrived at the same answer by a different road — it pastes
+            // through a tmux buffer and then issues `send-keys Enter` as its own step.
+            // Two deliveries, not one. Over a raw PTY the equivalent is two writes with
+            // enough of a gap that they cannot coalesce.
+            try? await writer.write(ByteBuffer(string: body))
+            try? await Task.sleep(for: .milliseconds(60))
+            try? await writer.write(ByteBuffer(string: "\r"))
         }
     }
 
