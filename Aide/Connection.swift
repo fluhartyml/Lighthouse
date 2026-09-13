@@ -81,7 +81,15 @@ enum ConnectionMode: String, Codable, CaseIterable, Sendable {
 }
 
 /// Everything the user can set. Deliberately NOT the password — see `CredentialStore`.
-struct ConnectionProfile: Codable, Equatable, Sendable {
+struct ConnectionProfile: Codable, Equatable, Sendable, Identifiable {
+    /// Stable identity, so a profile can be selected, edited and deleted without being
+    /// found by name — two machines may legitimately share one.
+    ///
+    /// Added 2026-09-13 with the move to more than one saved connection. It is decoded
+    /// with a fallback like every other field here: a profile saved before this existed
+    /// simply gets a fresh id on first load rather than failing to decode and taking his
+    /// saved Mac with it.
+    var id: UUID = UUID()
     var name: String = "My Mac"
 
     /// A hostname, a Tailscale name, a .local name, or an IP. The app does not care
@@ -127,6 +135,7 @@ struct ConnectionProfile: Codable, Equatable, Sendable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
         name = try c.decodeIfPresent(String.self, forKey: .name) ?? "My Mac"
         host = try c.decodeIfPresent(String.self, forKey: .host) ?? ""
         port = try c.decodeIfPresent(Int.self, forKey: .port) ?? 22

@@ -2,7 +2,7 @@
 //  TerminalRoomView.swift
 //  Lighthouse
 //
-//  The terminal room. A window onto the Mac's tmux session, with a keyboard.
+//  The terminal room. A window onto a Mac's tmux session, with a keyboard.
 //
 //  Michael, 2026-09-12: "instead of doing the dumb terminal on shell citadel, we can
 //  add it in the lighthouse. so we can play around with it and not mess with shell
@@ -32,16 +32,22 @@ import SwiftUI
 struct TerminalRoomView: View {
 
     @State private var terminal = DumbTerminal()
+    @State private var store = ConnectionProfileStore()
     @State private var draft = ""
-    @State private var showingSettings = false
-    @State private var profile = ConnectionProfile()
-    @State private var password = ""
+    @State private var showingConnections = false
+    @State private var showingAppearance = false
 
-    /// The profile is not secret and lives in UserDefaults. The password never does —
-    /// it goes to the keychain through CredentialStore.
-    @AppStorage("connectionProfile") private var storedProfile = Data()
+    /// Font, kept per device rather than per connection — it is about his eyes, not
+    /// about which machine he reached. His ask, 2026-09-13: "i also want to change the
+    /// font and font sizes with a slider or number input like with SC."
+    @AppStorage("terminalFontSize") private var fontSize: Double = 11
+    @AppStorage("terminalFontName") private var fontName: String = TerminalFont.systemMono.rawValue
 
     @FocusState private var draftFocused: Bool
+
+    private var font: Font {
+        (TerminalFont(rawValue: fontName) ?? .systemMono).font(size: fontSize)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -49,7 +55,7 @@ struct TerminalRoomView: View {
             Divider()
             composer
         }
-        .navigationTitle(profile.name.isEmpty ? "Terminal" : profile.name)
+        .navigationTitle(store.selected?.name ?? "Terminal")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -59,7 +65,20 @@ struct TerminalRoomView: View {
                     Button(terminal.state.isLive ? "Disconnect" : "Connect") {
                         toggleConnection()
                     }
-                    Button("Connection Settings…") { showingSettings = true }
+
+                    // Switching machines is the point of having more than one saved, so
+                    // it sits in the menu rather than behind the settings sheet.
+                    if store.profiles.count > 1 {
+                        Picker("Machine", selection: $store.selectedID) {
+                            ForEach(store.profiles) { p in
+                                Text(p.name.isEmpty ? "Untitled" : p.name).tag(Optional(p.id))
+                            }
+                        }
+                        .disabled(terminal.state.isLive)
+                    }
+
+                    Button("Connections…") { showingConnections = true }
+                    Button("Text Size…") { showingAppearance = true }
                     Divider()
                     // The two keys a terminal is useless without and a phone keyboard
                     // has no way to send.
@@ -70,14 +89,18 @@ struct TerminalRoomView: View {
                 }
             }
         }
-        // ⚠️ NO "Done" BUTTON ADDED HERE. ConnectionSettingsView brings its own, and
-        // wrapping it in a second one put TWO side by side on his phone — caught on a
-        // screenshot, 2026-09-13 10:35. Saving hangs off onDismiss instead, which fires
-        // for the sheet's own Done and for a swipe-down alike.
-        .sheet(isPresented: $showingSettings, onDismiss: saveProfile) {
-            ConnectionSettingsView(profile: $profile, password: $password)
+        // ⚠️ NO "Done" BUTTON ADDED AROUND THESE. Each sheet's own view carries one, and
+        // wrapping it in a second put TWO side by side on his phone — caught on a
+        // screenshot, 2026-09-13 10:35.
+        .sheet(isPresented: $showingConnections) {
+            NavigationStack { ConnectionsListView(store: store) }
         }
-        .onAppear(perform: loadProfile)
+        .sheet(isPresented: $showingAppearance) {
+            NavigationStack {
+                TerminalAppearanceView(fontSize: $fontSize, fontName: $fontName)
+            }
+            .presentationDetents([.medium])
+        }
     }
 
     // MARK: - The screen
@@ -86,7 +109,7 @@ struct TerminalRoomView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 Text(terminal.screen.isEmpty ? placeholder : terminal.screen)
-                    .font(.system(.caption, design: .monospaced))
+                    .font(font)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 8)
@@ -108,7 +131,10 @@ struct TerminalRoomView: View {
 
     private var placeholder: String {
         switch terminal.state {
-        case .idle:        return "Not connected.\n\nUse the menu to connect."
+        case .idle:
+            return store.selected?.isComplete == true
+                ? "Not connected.\n\nUse the menu to connect."
+                : "No machine set up yet.\n\nMenu → Connections."
         case .connecting:  return "Connecting…"
         case .live:        return "Connected. Waiting for output…"
         case .failed(let why): return "Failed:\n\n\(why)"
@@ -123,7 +149,7 @@ struct TerminalRoomView: View {
         HStack(spacing: 8) {
             TextField("Type here", text: $draft, axis: .vertical)
                 .textFieldStyle(.plain)
-                .font(.system(.body, design: .monospaced))
+                .font(font)
                 .lineLimit(1...4)
                 .focused($draftFocused)
                 #if os(iOS)
@@ -173,22 +199,96 @@ struct TerminalRoomView: View {
     private func toggleConnection() {
         if terminal.state.isLive {
             terminal.disconnect()
-        } else {
+        } else if let profile = store.selected {
             Task { await terminal.connect(to: profile) }
         }
     }
+}
 
-    // MARK: - Profile
+// MARK: - Appearance
 
-    private func loadProfile() {
-        if let decoded = try? JSONDecoder().decode(ConnectionProfile.self, from: storedProfile) {
-            profile = decoded
+/// The monospaced faces that are actually present on iOS.
+///
+/// Deliberately short. SF Mono cannot be asked for by name on iOS, but
+/// `.system(design: .monospaced)` gives it, so that is the default entry. Menlo and
+/// Courier New ship with the OS. Naming a font that is not installed does not error —
+/// it silently substitutes, which would look like the setting doing nothing.
+enum TerminalFont: String, CaseIterable, Identifiable {
+    case systemMono = "System Mono"
+    case menlo      = "Menlo"
+    case courier    = "Courier New"
+
+    var id: String { rawValue }
+
+    func font(size: Double) -> Font {
+        switch self {
+        case .systemMono: return .system(size: size, design: .monospaced)
+        case .menlo:      return .custom("Menlo", fixedSize: size)
+        case .courier:    return .custom("Courier New", fixedSize: size)
         }
-        password = CredentialStore.password(for: profile) ?? ""
+    }
+}
+
+/// Font face and size. Both a slider and a number, because he asked for "a slider or
+/// number input" — the slider is for finding it, the stepper for landing on it.
+///
+/// `fixedSize` on the custom fonts is deliberate: these must NOT scale with Dynamic
+/// Type, or the size he picks here is not the size he gets.
+struct TerminalAppearanceView: View {
+
+    @Binding var fontSize: Double
+    @Binding var fontName: String
+    @Environment(\.dismiss) private var dismiss
+
+    private var selection: TerminalFont {
+        TerminalFont(rawValue: fontName) ?? .systemMono
     }
 
-    private func saveProfile() {
-        if let data = try? JSONEncoder().encode(profile) { storedProfile = data }
-        if !password.isEmpty { _ = CredentialStore.save(password: password, for: profile) }
+    var body: some View {
+        Form {
+            Section("Font") {
+                Picker("Face", selection: $fontName) {
+                    ForEach(TerminalFont.allCases) { f in
+                        Text(f.rawValue).tag(f.rawValue)
+                    }
+                }
+            }
+
+            Section("Size") {
+                HStack {
+                    Slider(value: $fontSize, in: 7...28, step: 0.5)
+                    Stepper(value: $fontSize, in: 7...28, step: 0.5) {
+                        Text(String(format: "%.1f", fontSize))
+                            .monospacedDigit()
+                            .frame(minWidth: 42, alignment: .trailing)
+                    }
+                    .labelsHidden()
+                    Text(String(format: "%.1f", fontSize))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Section("Preview") {
+                // A real 80-column ruler, because the only question that matters is
+                // how much of a terminal line fits before it wraps.
+                Text("0123456789012345678901234567890123456789"
+                     + "0123456789012345678901234567890123456789")
+                    .font(selection.font(size: fontSize))
+                    .foregroundStyle(Color.green)
+                    .padding(6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(white: 0.06))
+            }
+        }
+        .navigationTitle("Text Size")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Done") { dismiss() }
+            }
+        }
     }
 }
