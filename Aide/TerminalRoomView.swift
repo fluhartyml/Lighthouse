@@ -57,6 +57,7 @@ struct TerminalRoomView: View {
     var body: some View {
         VStack(spacing: 0) {
             screenView
+            diagnostics
             Divider()
             composer
         }
@@ -247,6 +248,30 @@ struct TerminalRoomView: View {
         case .live:        return "Connected. Waiting for output…"
         case .failed(let why): return "Failed:\n\n\(why)"
         }
+    }
+
+    /// A one-line truth about the connection.
+    ///
+    /// Added 2026-09-13 because "no text on screen" has three causes that look the same
+    /// from the outside — not connected, connected with nothing arriving, or arriving
+    /// and not drawn. Guessing between them cost two builds. The counter is the cheapest
+    /// possible instrument and it settles it from a screenshot.
+    private var diagnostics: some View {
+        HStack(spacing: 10) {
+            Text(statusLabel)
+            Text("in \(terminal.charsReceived)")
+            Text("\(terminal.emulator.cols)x\(terminal.emulator.rows)")
+            if !terminal.lastNote.isEmpty {
+                Text(terminal.lastNote).lineLimit(1).truncationMode(.middle)
+            }
+            Spacer()
+        }
+        .font(.system(size: 9, design: .monospaced))
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(white: 0.12))
     }
 
     // MARK: - The composer

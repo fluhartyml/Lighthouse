@@ -138,9 +138,22 @@ struct AboutView: View {
                     // app DOES instead — which is the harder half of that rule, and
                     // the half that actually sells anything.
 
-                    Text("Version \(appVersion)")
+                    // ⚠️ BUILD NUMBER, COMMIT AND BUILD TIME — NOT JUST "1.0".
+                    // This said `Version 1.0` until 2026-09-13, when build 87 was on his
+                    // phone and he asked "where is 87 listed in the app?" and the answer
+                    // was nowhere. The standard requires all of it, readable OUT LOUD off
+                    // the device by someone who cannot see Xcode.
+                    // → Workshop/BUILD-NUMBER-STANDARD.md
+                    Text("Version \(appVersion) (\(BuildStamp.number))")
                         .font(.system(size: 18))
                         .foregroundStyle(.secondary)
+
+                    Text(BuildStamp.isStamped
+                         ? "\(BuildStamp.commit) · \(BuildStamp.built)"
+                         : "unstamped build")
+                        .font(.system(size: 14, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
 
                     Text("Your things are where you left them. Cards, codes, photos, notes, people and dates — kept in one place, on your devices, behind Face ID.")
                         .font(.system(size: 18))

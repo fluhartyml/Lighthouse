@@ -68,6 +68,21 @@ final class DumbTerminal {
     /// of extending it — and tmux's own scrollback is the thing that already works.
     let emulator = TerminalEmulator()
 
+    /// How many characters have actually arrived from the far side.
+    ///
+    /// Exists because "the screen is blank" has three different causes that look
+    /// identical on a phone: not connected, connected but no bytes, or bytes arriving
+    /// and not being drawn. A counter tells them apart in one glance and costs nothing.
+    private(set) var charsReceived = 0
+
+    /// The last thing that went wrong, kept after the state moves on.
+    private(set) var lastNote = ""
+
+    /// Copied from the profile at connect time so a send never reaches for a view's
+    /// state. Changing the toggle takes effect on the next connection, which is the
+    /// same rule Shell Citadel follows.
+    private var stampMessages = false
+
     private var client: SSHClient?
     private var writer: TTYStdinWriter?
     private var pump: Task<Void, Never>?
@@ -91,8 +106,11 @@ final class DumbTerminal {
 
         state = .connecting
         emulator.reset()
+        charsReceived = 0
+        lastNote = ""
 
         let destination = profile.destination
+        stampMessages = profile.stampMessages
 
         do {
             let client = try await SSHClient.connect(
@@ -127,6 +145,7 @@ final class DumbTerminal {
             }
         } catch {
             state = .failed(Self.describe(error))
+            lastNote = Self.describe(error)
         }
     }
 
@@ -158,7 +177,10 @@ final class DumbTerminal {
                     case .stdout(let buffer): text = String(buffer: buffer)
                     case .stderr(let buffer): text = String(buffer: buffer)
                     }
-                    await MainActor.run { self.emulator.feed(text) }
+                    await MainActor.run {
+                        self.charsReceived += text.count
+                        self.emulator.feed(text)
+                    }
                 }
             }
             await MainActor.run {
@@ -185,9 +207,18 @@ final class DumbTerminal {
     /// bit the voice channel on 2026-09-12 when two readers watched one file.
     func send(_ line: String) {
         guard let writer, state.isLive else { return }
+        let body = stampMessages ? "[\(Self.clock()) LH \(BuildStamp.number)] \(line)" : line
         Task {
-            try? await writer.write(ByteBuffer(string: line + "\r"))
+            try? await writer.write(ByteBuffer(string: body + "\r"))
         }
+    }
+
+    /// HH:mm — the same shape Shell Citadel stamps, so the two apps' markers line up in
+    /// the capture log rather than needing two formats parsed.
+    private static func clock(at date: Date = Date()) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm"
+        return f.string(from: date)
     }
 
     /// Send raw bytes with no newline — for keys that are not text (Escape, Ctrl-C).

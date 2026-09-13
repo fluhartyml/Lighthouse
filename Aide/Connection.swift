@@ -118,6 +118,23 @@ struct ConnectionProfile: Codable, Equatable, Sendable, Identifiable {
     /// The tmux session to type into. `tmux ls` on the Mac lists these.
     var tmuxSession: String = "claude"
 
+    /// Prefix each sent message with the time, the app tag and the build number.
+    ///
+    /// Ported from Shell Citadel at his request, 2026-09-13: "the time stamp toggle is
+    /// from SC it tells you the time the app using and the app build version (87) in
+    /// thid case." It is what produces the `[07:11 SC 100]` markers in the capture log,
+    /// and the Lighthouse form is `[11:52 LH 88]`.
+    ///
+    /// ⚠️ IT MATTERS MORE THAN IT LOOKS. When he reports a bug from the phone, the
+    /// message itself names the build that produced it — so the first question after
+    /// every report, "which build is this?", is already answered in the report. That is
+    /// the build-number-names-the-commit rule applied to the conversation.
+    ///
+    /// ⚠️ OFF BY DEFAULT. A timestamp typed at a plain shell prompt is garbage on the
+    /// command line, and a stamp is only wanted when something on the other end reads
+    /// it. Shell Citadel defaults it off for the same reason.
+    var stampMessages: Bool = false
+
 
     // MARK: - Decoding that survives the model growing
     //
@@ -143,6 +160,7 @@ struct ConnectionProfile: Codable, Equatable, Sendable, Identifiable {
         mode = try c.decodeIfPresent(ConnectionMode.self, forKey: .mode) ?? .direct
         startingDirectory = try c.decodeIfPresent(String.self, forKey: .startingDirectory) ?? ""
         tmuxSession = try c.decodeIfPresent(String.self, forKey: .tmuxSession) ?? "claude"
+        stampMessages = try c.decodeIfPresent(Bool.self, forKey: .stampMessages) ?? false
     }
 
     var isComplete: Bool {
