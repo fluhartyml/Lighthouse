@@ -59,6 +59,22 @@ struct TerminalRoomView: View {
     /// drawing and the geometry disagree.
     @State private var cellSize: CGSize = .zero
 
+    /// ⛔ READ IN THE BODY, NOT THROUGH A CLOSURE — and that distinction is the whole
+    /// bug it was written for. The gesture's `allowsHitTesting` first asked
+    /// `scrollback.canScroll`, which calls a stored closure to reach the emulator. A
+    /// closure is opaque to SwiftUI's observation: nothing registers a dependency on
+    /// `mouseReporting`, so when tmux turned mouse reporting on mid-session the view was
+    /// never invalidated and hit-testing stayed at the value from the FIRST render —
+    /// taken before the connection existed, so `false` forever.
+    ///
+    /// Michael, 2026-09-13: "im swiping up and down nothings happening." He was doing it
+    /// exactly right; the gesture had never been switched on.
+    private var canScroll: Bool {
+        terminal.state.isLive
+            && terminal.emulator.mouseReporting
+            && terminal.emulator.mouseSGR
+    }
+
     private var font: Font {
         (TerminalFont(rawValue: fontName) ?? .systemMono).font(size: fontSize)
     }
@@ -125,7 +141,7 @@ struct TerminalRoomView: View {
                     Button("Page Back") {
                         scrollback.scroll(lines: max(terminal.emulator.rows - 1, 5))
                     }
-                    .disabled(!terminal.state.isLive || !scrollback.canScroll)
+                    .disabled(!canScroll)
                     Button("Return to Live") { scrollback.end() }
                         .disabled(!scrollback.isActive)
                 } label: {
@@ -235,7 +251,7 @@ struct TerminalRoomView: View {
                     onScroll: { scrollback.scroll(lines: $0) },
                     onEnded: { }        // stays in history until he asks to come back
                 )
-                .allowsHitTesting(scrollback.canScroll)
+                .allowsHitTesting(canScroll)
             }
             .overlay(alignment: .top) {
                 // ⚠️ THE SCREEN IS FROZEN IN HISTORY WHILE THIS IS UP, and nothing else
@@ -451,6 +467,10 @@ struct TerminalRoomView: View {
             Text("\(terminal.emulator.cols)x\(terminal.emulator.rows)")
             Text("ink \(terminal.emulator.nonBlankCells)")
             Text("oob \(terminal.emulator.outOfRangeMoves)")
+            // Whether the scroll gesture is armed. It was invisible from the outside, and
+            // that cost a build: the gesture was off and looked identical to a gesture
+            // that fires and does nothing.
+            Text(canScroll ? (scrollback.isActive ? "scroll:hist" : "scroll:on") : "scroll:off")
             if !terminal.lastNote.isEmpty {
                 Text(terminal.lastNote).lineLimit(1).truncationMode(.middle)
             }
