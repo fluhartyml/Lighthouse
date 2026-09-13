@@ -192,7 +192,15 @@ struct TerminalRoomView: View {
         // whole subtree on every chunk of output. @Observable already tracks the reads.
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(terminal.emulator.grid.enumerated()), id: \.offset) { _, row in
+                // ⛔ ONE LINE PER ROW, ALWAYS. A grid row that WRAPS stops being a grid:
+                // it takes two visual lines, shoves every row below it down, and the
+                // screen reads as interleaved nonsense — "gBuildw93rinstalled." was two
+                // rows overlapping, not a parser fault. Truncating loses the tail of an
+                // over-wide line; wrapping loses the whole screen.
                 rowView(row)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -262,7 +270,12 @@ struct TerminalRoomView: View {
         let cellH = probe.ascender - probe.descender + probe.leading
         #endif
         guard cellW > 0, cellH > 0 else { return }
-        let cols = max(20, Int((size.width - 8) / cellW))
+        // ⚠️ ROUND DOWN HARD. The padding is 4pt each side, but a character's ADVANCE
+        // and its drawn width are not the same thing, and asking for one column more
+        // than fits makes every row wrap — which destroys the grid rather than clipping
+        // it. One column of margin costs nothing and removes the whole failure.
+        let usable = size.width - 10
+        let cols = max(20, Int(usable / cellW) - 1)
         let rows = max(6, Int(size.height / cellH))
         guard cols != terminal.emulator.cols || rows != terminal.emulator.rows else { return }
         terminal.emulator.resize(rows: rows, cols: cols)
