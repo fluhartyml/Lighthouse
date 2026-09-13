@@ -247,3 +247,53 @@ struct TwoFingerScrollCatcher: UIViewRepresentable {
 }
 
 #endif
+
+#if os(iOS)
+
+// MARK: - Guarding the session against the back-swipe
+
+/// Turns off the navigation stack's interactive pop gesture while the terminal is live.
+///
+/// Michael, 2026-09-13: *"I almost swiped out of terminal back to the lighthouse."*
+///
+/// ⛔ THE TWO GESTURES OVERLAP AND ONE OF THEM IS DESTRUCTIVE. Scrolling happens with a
+/// drag that often starts near the left edge, which is exactly where the system's
+/// swipe-back lives. Popping this view tears down the SSH connection — a mis-aimed
+/// finger costs him the session and everything on the screen.
+///
+/// ⚠️ THE BACK BUTTON IS UNTOUCHED. This removes an accidental path, not the way out.
+///
+/// ⚠️ AND IT IS RESTORED ON THE WAY OUT — `viewWillDisappear` puts it back unconditionally.
+/// A recogniser left disabled would break swipe-back across the whole app, which is a far
+/// worse bug than the one being fixed and would look nothing like this code.
+struct InteractivePopGate: UIViewControllerRepresentable {
+
+    var disabled: Bool
+
+    func makeUIViewController(context: Context) -> Gate { Gate() }
+
+    func updateUIViewController(_ controller: Gate, context: Context) {
+        controller.apply(disabled: disabled)
+    }
+
+    final class Gate: UIViewController {
+        private var disabled = false
+
+        func apply(disabled: Bool) {
+            self.disabled = disabled
+            navigationController?.interactivePopGestureRecognizer?.isEnabled = !disabled
+        }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            apply(disabled: disabled)
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            navigationController?.interactivePopGestureRecognizer?.isEnabled = true
+        }
+    }
+}
+
+#endif

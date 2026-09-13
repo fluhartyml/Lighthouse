@@ -86,6 +86,11 @@ struct TerminalRoomView: View {
             Divider()
             composer
         }
+        #if os(iOS)
+        // The swipe-back and the scroll gesture share the left edge, and only one of them
+        // destroys the session. Off while live; the back button is untouched.
+        .background(InteractivePopGate(disabled: terminal.state.isLive))
+        #endif
         .navigationTitle(store.selected?.name ?? "Terminal")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
