@@ -514,8 +514,15 @@ struct TerminalRoomView: View {
                 // sending it, and he is dyslexic. The correction happens BEFORE the
                 // send, so nothing untouched ever reaches the far side.
                 .autocorrectionDisabled(false)
-                .onSubmit(sendDraft)
-                .submitLabel(.send)
+                // ⛔ RETURN DOES NOT SEND. His ruling, 2026-09-13: "the return sennds the
+                // send should only send."
+                //
+                // The field is multi-line by design — he composes a sentence here before
+                // it goes anywhere, and autocorrect runs on it. A Return that sends makes
+                // the obvious key for "new line" into the irreversible one, and a message
+                // leaves half-written. The Send button is the only way out, so the
+                // destructive action needs a deliberate reach.
+                .submitLabel(.return)
 
             Button("Send", action: sendDraft)
                 .buttonStyle(.borderedProminent)
