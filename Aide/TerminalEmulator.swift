@@ -79,6 +79,9 @@ final class TerminalEmulator {
     /// diffing a two-thousand-cell array.
     private(set) var revision = 0
 
+    /// Cursor moves that pointed outside this grid. See the note at `case "H"`.
+    private(set) var outOfRangeMoves = 0
+
     private var style = TerminalStyle.plain
     private var savedCursor: (row: Int, col: Int)?
 
@@ -134,6 +137,7 @@ final class TerminalEmulator {
         scrollTop = 0; scrollBottom = rows - 1
         alternate = false; primaryGrid = nil; primaryCursor = nil
         state = .ground; csiBuffer = ""; oscBuffer = ""; oscPendingEscape = false
+        outOfRangeMoves = 0
         revision &+= 1
     }
 
@@ -279,8 +283,14 @@ final class TerminalEmulator {
         case "G": cursorCol = clamp(p(0) - 1, 0, cols - 1)
         case "d": cursorRow = clamp(p(0) - 1, 0, rows - 1)
         case "H", "f":
-            cursorRow = clamp(p(0) - 1, 0, rows - 1)
-            cursorCol = clamp(p(1) - 1, 0, cols - 1)
+            // Count the ones that did not fit. A non-zero number here means the far side
+            // is drawing for a bigger screen than this grid has — which is a SIZE
+            // problem, not a parser problem, and the two are indistinguishable from the
+            // outside without it.
+            let wantRow = p(0) - 1, wantCol = p(1) - 1
+            if wantRow > rows - 1 || wantCol > cols - 1 { outOfRangeMoves &+= 1 }
+            cursorRow = clamp(wantRow, 0, rows - 1)
+            cursorCol = clamp(wantCol, 0, cols - 1)
         case "J": eraseInDisplay(p0(0))
         case "K": eraseInLine(p0(0))
         case "L": insertLines(p(0))

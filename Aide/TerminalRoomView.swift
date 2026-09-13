@@ -136,7 +136,20 @@ struct TerminalRoomView: View {
         // dismissal was a full redraw and a different geometry. Pinning it makes the
         // grid stable.
         .onAppear { draftFocused = true }
-        .onChange(of: terminal.state) { _, _ in draftFocused = true }
+        .onChange(of: terminal.state) { _, newState in
+            draftFocused = true
+            // ⛔ PUSH THE SIZE THE MOMENT THE CONNECTION GOES LIVE.
+            //
+            // resizePTY refuses to write unless the session is already live, and the
+            // only caller was the layout pass — which runs BEFORE connecting. So the
+            // measured size was computed, handed to a writer that did not exist yet, and
+            // silently dropped. The PTY stayed at the 80x24 requested at connect time
+            // while the grid was 33x16: tmux drew eighty columns and twenty-four rows
+            // into a screen with thirty-three and sixteen, and everything past the end
+            // piled onto the last row. That is the overlapping text, and it survived the
+            // Canvas rewrite because it was never a drawing fault at all.
+            if newState.isLive { remeasure() }
+        }
         .onChange(of: fontName) { _, _ in remeasure() }
         .onChange(of: fontSize) { _, _ in remeasure() }
         .sheet(isPresented: $showingAppearance) {
@@ -351,6 +364,7 @@ struct TerminalRoomView: View {
             Text("in \(terminal.charsReceived)")
             Text("\(terminal.emulator.cols)x\(terminal.emulator.rows)")
             Text("ink \(terminal.emulator.nonBlankCells)")
+            Text("oob \(terminal.emulator.outOfRangeMoves)")
             if !terminal.lastNote.isEmpty {
                 Text(terminal.lastNote).lineLimit(1).truncationMode(.middle)
             }
@@ -513,10 +527,24 @@ struct TerminalAppearanceView: View {
 
     @Environment(\.dismiss) private var dismiss
 
-    /// The ladder. Spaced by what is actually legible on a phone rather than by
-    /// arithmetic — one point apart at the small end where it matters, wider at the top
-    /// where it does not.
-    static let sizes: [Double] = [8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 24]
+    /// The ladder, cut to what he can actually read — his measurements, taken off the
+    /// phone in his hand on 2026-09-13:
+    ///
+    ///      8 → 75x67   "too small"
+    ///      9 → 67x59
+    ///     10 → 60x53
+    ///     18 → 33x29   "still small but minimum size from here up"
+    ///     24 → 14x22   "i think the largest you can offer"
+    ///
+    /// ⛔ THE SMALL END IS GONE ON PURPOSE. "16 18 20 and 24 should be the only sizes
+    /// available." A size that produces a beautiful 75-column terminal nobody can read is
+    /// not a size, it is a trap — and every entry in a picker is a recommendation.
+    ///
+    /// ⚠️ The tradeoff this exposes is real and not solved by picking a number: 18pt is
+    /// where legibility starts and gives 33 columns, while Claude Code formats its output
+    /// for the width tmux reports. Landscape is what actually breaks that tie — the same
+    /// 18pt across the long edge is roughly seventy columns.
+    static let sizes: [Double] = [16, 18, 20, 24]
 
     private var selection: TerminalFont {
         TerminalFont(rawValue: fontName) ?? .systemMono
@@ -589,6 +617,15 @@ struct TerminalAppearanceView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        // A size saved before the ladder was cut — 11, say — matches no row, and an
+        // inline Picker with no matching tag simply shows nothing selected. Snap it to
+        // the nearest surviving size rather than leaving him looking at a list with no
+        // answer in it.
+        .onAppear {
+            if !Self.sizes.contains(fontSize) {
+                fontSize = Self.sizes.min(by: { abs($0 - fontSize) < abs($1 - fontSize) }) ?? 18
+            }
+        }
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Done") { dismiss() }
