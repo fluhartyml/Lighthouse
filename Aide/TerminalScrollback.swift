@@ -108,6 +108,11 @@ final class TerminalScrollback {
     /// a terminal reports the wheel only to an application that asked to hear about it.
     var farSideWantsMouse: () -> Bool = { false }
 
+    /// Set by the view from the emulator. ⛔ THE LEAVE KEY IS NEVER SENT UNLESS THIS SAYS
+    /// tmux is really in copy-mode. A local flag is a belief; this is tmux's own report,
+    /// drawn on the screen it sent us.
+    var farSideInCopyMode: () -> Bool = { false }
+
     /// Where on the screen the wheel is reported from, 1-based. A mouse report targets
     /// whatever sits under that point, which is exactly how a real wheel behaves — with
     /// one pane it is irrelevant, with a split it decides which pane moves. The middle
@@ -153,11 +158,18 @@ final class TerminalScrollback {
     }
 
     /// Back to the live screen. Safe to call when not active.
+    ///
+    /// ⛔ FAILS SAFE IN ONE DIRECTION ONLY. If the flag says history but tmux's indicator
+    /// is gone, the flag is stale — clear it and send NOTHING. The cost of not sending
+    /// `q` when we should is nil: the next drag simply re-enters copy-mode. The cost of
+    /// sending it when we should not is a stray character in his prompt, which is what
+    /// happened on 2026-09-13 and what this guard exists to prevent.
     func end() {
         guard isActive else { return }
         isActive = false
         linesMoved = 0
         pendingLines = 0
+        guard farSideInCopyMode() else { return }
         sendRaw(TmuxKey.quitCopyMode)
     }
 

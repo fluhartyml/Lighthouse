@@ -132,6 +132,35 @@ final class TerminalEmulator {
     /// geometry rather than accumulating across every size it has ever been.
     func clearOutOfRange() { outOfRangeMoves = 0 }
 
+    /// True when tmux's copy-mode position indicator — `[12/2784]` — is on the screen.
+    ///
+    /// ⛔ THIS EXISTS BECAUSE TRACKING THE MODE LOCALLY DRIFTED, AND THE DRIFT WAS VISIBLE
+    /// IN HIS TYPING. The app believed it was in history, sent the leave-history key `q`
+    /// on his next message, and tmux was not in copy-mode — so the `q` landed in the
+    /// prompt. His message arrived as `q[18:19 LH 103] It got weird text layout`.
+    ///
+    /// tmux draws this indicator at the TOP-RIGHT of the pane the whole time copy-mode is
+    /// active, and updates it on every scroll — verified against a live client, which
+    /// answered `[0/278]` on entry and `[1/278]`, `[2/278]`, `[3/278]` as it moved.
+    ///
+    /// ⚠️ ONLY THE TOP ROW'S TRAILING TOKEN IS CONSIDERED, and it must match end to end.
+    /// Scanning the whole grid would match ordinary text — a diff hunk, a fraction, a
+    /// ratio in someone's output — and a false positive here sends a keystroke into his
+    /// shell, which is the exact failure being fixed.
+    var copyModeIndicatorVisible: Bool {
+        guard let first = grid.first else { return false }
+        let trailing = String(first.map { $0.ch })
+            .replacingOccurrences(of: "\0", with: " ")
+            .trimmingCharacters(in: .whitespaces)
+            .split(separator: " ")
+            .last
+            .map(String.init) ?? ""
+        guard trailing.hasPrefix("["), trailing.hasSuffix("]") else { return false }
+        let inner = trailing.dropFirst().dropLast().split(separator: "/", omittingEmptySubsequences: false)
+        guard inner.count == 2 else { return false }
+        return inner.allSatisfy { !$0.isEmpty && $0.allSatisfy(\.isNumber) }
+    }
+
     // MARK: - Feeding
 
     /// ─────────────────────────────────────────────────────────────────────────────

@@ -178,6 +178,9 @@ struct TerminalRoomView: View {
                 guard let e = terminal?.emulator, e.cols > 0, e.rows > 0 else { return (1, 1) }
                 return (max(1, e.cols / 2), max(1, e.rows / 2))
             }
+            scrollback.farSideInCopyMode = { [weak terminal] in
+                terminal?.emulator.copyModeIndicatorVisible ?? false
+            }
             scrollback.farSideWantsMouse = { [weak terminal] in
                 guard let t = terminal else { return false }
                 return t.state.isLive && t.emulator.mouseReporting && t.emulator.mouseSGR
