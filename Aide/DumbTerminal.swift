@@ -96,6 +96,15 @@ final class DumbTerminal {
     private var stampMessages = false
     private var claimWindowSize = false
 
+    /// The grid the phone wants, remembered so the attach command can pin tmux to it.
+    /// Set before connecting; the attach happens inside the PTY closure and cannot go
+    /// measure the screen for itself.
+    private var wantCols = 0
+    private var wantRows = 0
+
+    /// Kept so a re-pin after a resize knows which session to talk to.
+    private var tmuxSession = ""
+
     private var client: SSHClient?
     private var writer: TTYStdinWriter?
     private var pump: Task<Void, Never>?
@@ -126,6 +135,7 @@ final class DumbTerminal {
         let destination = profile.destination
         stampMessages = profile.stampMessages
         claimWindowSize = profile.claimWindowSize
+        tmuxSession = destination.tmuxSession
 
         do {
             let client = try await SSHClient.connect(
@@ -187,9 +197,32 @@ final class DumbTerminal {
                 // already have shrunk his Mac to phone width once.
                 let target = Self.shellQuoted(session)
                 let claim = await MainActor.run { self.claimWindowSize }
-                let prefix = claim
-                    ? "tmux set-option -t \(target) window-size latest 2>/dev/null; "
-                    : ""
+                let want = await MainActor.run { (self.wantCols, self.wantRows) }
+
+                // ⛔ `manual` + an explicit resize, NOT `window-size latest`.
+                //
+                // `latest` makes tmux follow whichever client was last ACTIVE, so typing
+                // on the Mac handed it 81x20 and typing on the phone handed it 33x29 —
+                // the window grew and shrank as he moved between keyboards. He saw it
+                // immediately: "it gets larger and smaller if i type on the computer or
+                // on the iphone, they appear to be competing."
+                //
+                // `manual` stops the negotiation outright and pins the window to the
+                // size given. Both clients then draw the same geometry and nothing
+                // shifts it. His ruling, having been told the cost: "im okay if my
+                // terminal is forced to use 33x29."
+                //
+                // ⚠️ THE COST IS REAL AND IT IS HIS MAC. A window taller than his Mac
+                // Terminal means the Mac shows only part of the session. That is why
+                // this is a toggle and off by default rather than something the app
+                // decides.
+                let prefix: String
+                if claim, want.0 > 0, want.1 > 0 {
+                    prefix = "tmux set-option -t \(target) window-size manual 2>/dev/null; "
+                           + "tmux resize-window -t \(target) -x \(want.0) -y \(want.1) 2>/dev/null; "
+                } else {
+                    prefix = ""
+                }
                 try await outbound.write(ByteBuffer(string:
                     "\(prefix)tmux attach -t \(target)\r"))
 
@@ -284,9 +317,21 @@ final class DumbTerminal {
     /// does not matter yet" was about not changing options on his session, and this
     /// changes nothing but our own window size, which is what the protocol is for.
     func resizePTY(rows: Int, cols: Int) {
+        wantRows = rows
+        wantCols = cols
         guard let writer, state.isLive else { return }
+        let pin = claimWindowSize
+        let session = tmuxSession
         Task {
             try? await writer.changeSize(cols: cols, rows: rows, pixelWidth: 0, pixelHeight: 0)
+            // A manual window does NOT follow a client resize — that is the point of it —
+            // so changing text size or rotating has to re-pin explicitly or the screen
+            // stays the shape it was when he connected.
+            if pin, !session.isEmpty {
+                let t = Self.shellQuoted(session)
+                try? await writer.write(ByteBuffer(string:
+                    "tmux resize-window -t \(t) -x \(cols) -y \(rows) 2>/dev/null\r"))
+            }
         }
     }
 

@@ -148,7 +148,7 @@ struct TerminalRoomView: View {
             // into a screen with thirty-three and sixteen, and everything past the end
             // piled onto the last row. That is the overlapping text, and it survived the
             // Canvas rewrite because it was never a drawing fault at all.
-            if newState.isLive { remeasure() }
+            if newState.isLive { pushSizeToFarSide() }
         }
         .onChange(of: fontName) { _, _ in remeasure() }
         .onChange(of: fontSize) { _, _ in remeasure() }
@@ -295,6 +295,25 @@ struct TerminalRoomView: View {
         }
     }
 
+    /// Send the CURRENT grid size to the far side, whether or not it changed here.
+    ///
+    /// ⛔ THIS CANNOT GO THROUGH `resize(for:)`, AND THAT IS THE WHOLE BUG. That function
+    /// returns early when the computed size matches what the emulator already has — a
+    /// sensible guard against redundant work, and fatal here. The emulator is sized
+    /// during onAppear, BEFORE the connection exists; by the time it goes live nothing
+    /// has changed locally, so the guard fires and the PTY is never told anything.
+    ///
+    /// tmux proved it from the other end: two attached clients, the Mac at 81x20 and the
+    /// phone still reporting the 80x24 requested at connect time, with a 33x16 grid on
+    /// screen. Everything past row 16 piled onto the last row, which is the doubled
+    /// spinner he has been looking at all afternoon.
+    ///
+    /// Local state and remote state are two different things and must not share one
+    /// short-circuit.
+    private func pushSizeToFarSide() {
+        terminal.resizePTY(rows: terminal.emulator.rows, cols: terminal.emulator.cols)
+    }
+
     /// Re-run the measurement against the last known view size.
     ///
     /// A new face or size changes the cell box, so the grid AND the far side both need
@@ -333,6 +352,7 @@ struct TerminalRoomView: View {
         guard cols != terminal.emulator.cols || rows != terminal.emulator.rows else { return }
         terminal.emulator.resize(rows: rows, cols: cols)
         terminal.resizePTY(rows: rows, cols: cols)
+        terminal.emulator.clearOutOfRange()
     }
 
     private var placeholder: String {

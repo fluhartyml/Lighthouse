@@ -123,6 +123,10 @@ final class TerminalEmulator {
         grid.reduce(0) { $0 + $1.reduce(0) { $0 + ($1.ch == " " ? 0 : 1) } }
     }
 
+    /// Reset the out-of-range tally after a resize, so the number describes the CURRENT
+    /// geometry rather than accumulating across every size it has ever been.
+    func clearOutOfRange() { outOfRangeMoves = 0 }
+
     // MARK: - Feeding
 
     func feed(_ text: String) {
