@@ -42,6 +42,11 @@ import Foundation
 /// `ConnectionProfile.destination` referring to a type that no longer existed. Restored
 /// here on 2026-09-13, in the file that uses it, so removing a transport cannot take the
 /// address with it again.
+/// ⛔ NO VOICE PATH. It carried one until 2026-09-13: "i dont want the spoken text
+/// out.txt dumber terminal only." The spoken-sentence file exists because an
+/// interactive screen redraws constantly and cannot be read aloud — but that is Shell
+/// Citadel's problem, and this room is a terminal. An old stored profile simply ignores
+/// the key it no longer has a field for.
 struct SSHDestination: Sendable, Equatable {
     var host: String
     var port: Int = 22
@@ -53,8 +58,6 @@ struct SSHDestination: Sendable, Equatable {
     /// attach could not tell you which machine you had reached. A saved profile still
     /// says "claude" and will find nothing; it has to be changed in settings.
     var tmuxSession: String = "MB Claude"
-    /// The file Claude appends spoken sentences to, read as the voice channel.
-    var voicePath: String = "~/.claude-voice/out.txt"
 }
 
 enum ConnectionMode: String, Codable, CaseIterable, Sendable {
@@ -115,9 +118,6 @@ struct ConnectionProfile: Codable, Equatable, Sendable, Identifiable {
     /// The tmux session to type into. `tmux ls` on the Mac lists these.
     var tmuxSession: String = "claude"
 
-    /// A file on the Mac that receives plain sentences, read as the voice channel.
-    /// Only meaningful in attach mode, because a redraw stream cannot be spoken.
-    var voicePath: String = "~/.claude-voice/out.txt"
 
     // MARK: - Decoding that survives the model growing
     //
@@ -143,7 +143,6 @@ struct ConnectionProfile: Codable, Equatable, Sendable, Identifiable {
         mode = try c.decodeIfPresent(ConnectionMode.self, forKey: .mode) ?? .direct
         startingDirectory = try c.decodeIfPresent(String.self, forKey: .startingDirectory) ?? ""
         tmuxSession = try c.decodeIfPresent(String.self, forKey: .tmuxSession) ?? "claude"
-        voicePath = try c.decodeIfPresent(String.self, forKey: .voicePath) ?? "~/.claude-voice/out.txt"
     }
 
     var isComplete: Bool {
@@ -157,8 +156,7 @@ struct ConnectionProfile: Codable, Equatable, Sendable, Identifiable {
             host: host.trimmingCharacters(in: .whitespaces),
             port: port,
             username: username.trimmingCharacters(in: .whitespaces),
-            tmuxSession: tmuxSession,
-            voicePath: voicePath
+            tmuxSession: tmuxSession
         )
     }
 }

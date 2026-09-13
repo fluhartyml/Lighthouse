@@ -95,19 +95,18 @@ struct ConnectionSettingsView: View {
                 if profile.mode == .attach {
                     Section {
                         LabeledContent("Session") {
-                            TextField("claude", text: $profile.tmuxSession)
-                                .multilineTextAlignment(.trailing)
-                                .plainEntry()
-                        }
-                        LabeledContent("Spoken text") {
-                            TextField("~/.claude-voice/out.txt", text: $profile.voicePath)
+                            TextField("MB Claude", text: $profile.tmuxSession)
                                 .multilineTextAlignment(.trailing)
                                 .plainEntry()
                         }
                     } header: {
                     Text("Advanced")
                 } footer: {
-                        Text("Run `tmux ls` on the Mac to see session names. The spoken-text file is whatever writes plain sentences there — an interactive session redraws its screen constantly, so it cannot be read aloud directly.")
+                        // The "Spoken text" field lived here until 2026-09-13. Removed
+                        // at his word — "i dont want the spoken text out.txt dumber
+                        // terminal only." The voice channel is Shell Citadel's job; this
+                        // room is a terminal and nothing else.
+                        Text("Run `tmux ls` on the Mac to see session names. They were renamed on 2026-09-13 — the MacBook is “MB Claude” and the Mac mini is “LabA Claude”, because two machines both answering to “claude” meant an attach could not tell you which one you had reached.")
                     }
                 }
             }

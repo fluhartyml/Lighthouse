@@ -152,7 +152,7 @@ final class DumbTerminal {
                 //
                 // Nothing but the attach. No options set, no config touched.
                 try await outbound.write(ByteBuffer(string:
-                    "tmux attach -t \(Self.shellQuoted(session))\n"))
+                    "tmux attach -t \(Self.shellQuoted(session))\r"))
 
                 for try await chunk in inbound {
                     let text: String
@@ -175,13 +175,20 @@ final class DumbTerminal {
 
     /// Send what the user typed, followed by Return.
     ///
+    /// ⛔ RETURN IS CARRIAGE RETURN, `\r` — NOT `\n`. This shipped as `\n` in build 84
+    /// and nothing sent: "it doesnt send when i send." A line-mode shell accepts a
+    /// newline, which is why the `tmux attach` line worked and hid the bug, but a
+    /// full-screen program in RAW mode — Claude Code's own prompt, vim, less — reads
+    /// the keyboard byte for byte and the Return key is 0x0D. A 0x0A arrives as a
+    /// different key entirely and the prompt just sits there.
+    ///
     /// Nothing is echoed locally. The far side echoes typed characters itself, and
     /// echoing here as well is how you get every letter twice — the same doubling that
     /// bit the voice channel on 2026-09-12 when two readers watched one file.
     func send(_ line: String) {
         guard let writer, state.isLive else { return }
         Task {
-            try? await writer.write(ByteBuffer(string: line + "\n"))
+            try? await writer.write(ByteBuffer(string: line + "\r"))
         }
     }
 
