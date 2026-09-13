@@ -627,27 +627,14 @@ struct TerminalRoomView: View {
     /// phone, and these numbers exist to be read off a screenshot.
     private var verticalControlStrip: some View {
         VStack(spacing: 10) {
-            Button(action: toggleConnection) {
-                Image(systemName: statusSymbol)
-            }
-            .buttonStyle(.plain)
-            .disabled(terminal.state == .connecting)
-
-            Menu { terminalMenu } label: {
-                Image(systemName: "ellipsis.circle")
-            }
-            .buttonStyle(.plain)
-
-            // ⌨️ DROP THE KEYBOARD TO READ. His report, 2026-09-13, in landscape:
-            // "i dont see the terminal text while typing i only see my text".
+            // ⛔ ORDER IS HIS, AND IT IS LOAD-BEARING. 2026-09-13: "the keyboard out of the
+            // way button pushes the connect off the screen, trade it with the keyboard on
+            // to and the lightning on bottom."
             //
-            // The keyboard is pinned up on purpose — that was his ask, and it keeps the
-            // grid geometry from changing under him. In PORTRAIT that costs nothing. In
-            // LANDSCAPE the keyboard takes most of the height and the grid is squeezed to
-            // almost nothing, so the pin has to be releasable.
-            //
-            // ⚠️ A BUTTON, NOT AN AUTOMATIC RULE. Dismissing it on his behalf would resize
-            // the PTY and repaint the whole screen at a moment he did not choose.
+            // Landscape is short. When the strip cannot fit, something goes off the edge —
+            // and it was Connect, the one control the room exists for. Keyboard at the top,
+            // Connect pinned to the BOTTOM past a Spacer, so it is anchored rather than
+            // queued: whatever gets squeezed, it is never the bolt.
             Button { draftFocused.toggle() } label: {
                 Image(systemName: draftFocused
                       ? "keyboard.chevron.compact.down"
@@ -655,10 +642,14 @@ struct TerminalRoomView: View {
             }
             .buttonStyle(.plain)
 
-            Divider().frame(width: 20)
+            Menu { terminalMenu } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+            .buttonStyle(.plain)
 
+            // The instruments, stacked rather than rotated — rotated text is unreadable at
+            // this size and these numbers exist to be read off a screenshot.
             VStack(alignment: .leading, spacing: 2) {
-                Text(statusLabel)
                 Text("\(terminal.emulator.cols)x\(terminal.emulator.rows)")
                 Text(canScroll ? (scrollback.isActive ? "hist" : "scrl") : "off")
                 Text("oob \(terminal.emulator.outOfRangeMoves)")
@@ -666,13 +657,18 @@ struct TerminalRoomView: View {
             .font(.system(size: 8, design: .monospaced))
             .foregroundStyle(.secondary)
             .lineLimit(1)
+            .layoutPriority(-1)
 
             Spacer(minLength: 0)
+
+            Button(action: toggleConnection) {
+                Image(systemName: statusSymbol)
+            }
+            .buttonStyle(.plain)
+            .fixedSize()
+            .layoutPriority(1)
+            .disabled(terminal.state == .connecting)
         }
-        // ⚠️ TAP TARGETS, NOT DECORATION. His note, 2026-09-13: "those two glyps are too
-        // small but in the perfect spot!" — the placement was right and the size was not.
-        // These are the only two controls on the landscape screen, and he reaches them
-        // one-handed while holding the phone.
         .font(.system(size: 24))
         .padding(.vertical, 10)
         .padding(.horizontal, 6)

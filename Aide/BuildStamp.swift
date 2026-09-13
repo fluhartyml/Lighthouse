@@ -37,13 +37,13 @@ import Foundation
 
 enum BuildStamp {
     /// Short SHA of HEAD when this build was stamped. "+" suffix = uncommitted changes.
-    static let commit = "b4b97a2"
+    static let commit = "b7b1fd0"
 
     /// Branch HEAD was on when this build was stamped.
     static let branch = "dumb-terminal"
 
     /// Local time the stamp was generated — effectively the build time.
-    static let built = "2026-09-13 18:49"
+    static let built = "2026-09-13 18:54"
 
     /// True when this binary was never stamped. Not a missing answer — it IS the
     /// answer: this build predates stamping, so it is older than any stamped one.
