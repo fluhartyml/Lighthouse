@@ -89,6 +89,11 @@ final class TerminalEmulator {
     private var scrollTop = 0
     private var scrollBottom: Int
 
+    /// True once the far side has asked for mouse events, and for the SGR encoding.
+    /// Both are read before anything is ever reported back up the channel.
+    private(set) var mouseReporting = false
+    private(set) var mouseSGR = false
+
     /// Set when the far side switches to the alternate screen (`?1049h`) — tmux and
     /// any full-screen program do this immediately. The primary screen is kept so
     /// leaving the alternate one restores what was underneath, which is what makes
@@ -141,6 +146,10 @@ final class TerminalEmulator {
         scrollTop = 0; scrollBottom = rows - 1
         alternate = false; primaryGrid = nil; primaryCursor = nil
         state = .ground; csiBuffer = ""; oscBuffer = ""; oscPendingEscape = false
+        // ⛔ A NEW SESSION HAS NOT ASKED FOR MOUSE EVENTS YET. Carrying these across a
+        // reconnect would report a wheel into a channel whose far side never requested
+        // it — the same class of fault as the stale copy-mode flag.
+        mouseReporting = false; mouseSGR = false
         outOfRangeMoves = 0
         revision &+= 1
     }
@@ -324,6 +333,13 @@ final class TerminalEmulator {
             switch n {
             case 25: cursorVisible = on
             case 1049, 1047, 47: on ? enterAlternate() : leaveAlternate()
+            // MOUSE REPORTING. The far side ASKS for it — tmux with `mouse on` sends
+            // ?1000h/?1002h/?1003h plus ?1006h (SGR encoding) the moment it attaches.
+            // Tracking it is what makes a wheel report honest: a terminal reports the
+            // wheel only to an application that asked to hear about it, and sending
+            // reports to one that did not would inject junk into its input.
+            case 1000, 1002, 1003: mouseReporting = on
+            case 1006: mouseSGR = on
             default: break
             }
         }

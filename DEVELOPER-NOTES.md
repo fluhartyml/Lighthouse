@@ -370,3 +370,88 @@ question that night was how Claude reads a system it currently cannot see.**
 
 **This is the shakedown working as he described it** — the thing gets used in Lighthouse first and
 tells us what has to move. → the shakedown rule, 2026-09-08 20:35.
+
+---
+
+## 📺 The dumb terminal — 2026-09-13 · **BUILT, and it carries a design LAW**
+
+**His spec, verbatim:** *"text is from the ssh to the lighthouse terminal only no text files direct
+tunnel from the tmux session to the lighthouse terminal so it sees all text on the terminal screen
+including claude thinking, i dont want you to fake it i want it to be a 100% terminal connection"*
+· *"i stll want to type like i can on this terminal"* · *"i dont want any txt file on the server."*
+
+**Status: BUILT, builds 81 → 98, on his iPhone 16e.** Real PTY via **Citadel 0.12.1 `withPTY`**
+(macOS 15+), `tmux attach`, both directions. ⚠️ **The code that was deleted before this was never a
+terminal** — it used `executeCommandStream`, command execution, not a PTY.
+
+> ### ⚖️ THE LAW — DUMB, AND EXACTLY WHERE THE LINE FALLS
+> ***"now whe dont have to modify the server or anything right? if we have to modify the server then
+> what we are doing is making our terminal 'smart' we want to keep it dumb as hell"***
+>
+> | | |
+> |---|---|
+> | **DUMB — the terminal contract** | Reporting the window size over SSH's `window-change` message. Every terminal does it; sshd applies it with `TIOCSWINSZ`; tmux reads it off the PTY. **Nothing executes on his Mac.** |
+> | **SMART — reaching in** | `tmux set-option` / `resize-window` typed into his shell. That is the **Claim window size** toggle, **default OFF.** |
+>
+> **He ruled: KEEP the toggle, do not delete it** — *"i dont want to delete that"* — and *"im okay if
+> my terminal is forced to use 33x29."* **Two honest edges, named and left standing:** the app types
+> `tmux attach -t` at login and sends `Ctrl-b d` on disconnect. Conveniences, not protocol.
+>
+> ⛔ **Do NOT "fix" output by filtering the stream.** He asked for a 100% terminal connection, so
+> rewriting bytes to make them fit is the faking he ruled out. **Lay out for the real grid instead.**
+
+**Settled and not to be re-litigated:**
+- **Text-size ladder: 16 / 18 / 20 / 24 only.** His measurements: 8→75×67 · 9→67×59 · 10→60×53 ·
+  **18→33×29 (smallest legible)** · 24→14×22. **16 was the floor he chose.**
+- **Portrait first, landscape after** — *"we do portrait first then after we do landscape."*
+  Landscape at 18pt would give ~70 columns; offered, not built.
+- **Keyboard stays up** so the geometry stops changing underneath the grid.
+- **No files, anywhere.** `voicePath` is gone from the model, the form and `SSHDestination`; the
+  terminal reads and writes only the SSH channel.
+- **`[12:40 LH 88]` message stamps**, off by default, matching Shell Citadel's `[07:11 SC 100]`.
+- **About shows `Version 1.0 (88)` + commit + build time** — the build-number standard now holds
+  here, via post-commit hook and `BuildStamp.swift`. It started from his question *"where is 87
+  listed in the app?"*, whose honest answer was **nowhere.**
+- *"micro manage the app"* / *"its control we need to keep control of the app so it does what we
+  want it to do"* — **every decision explicit and his, never automatic.**
+
+### 🪤 The four faults, kept because three were guessed at and only measurement found the last two
+
+1. **Send wrote `\n`.** A shell in line mode accepts it; **Claude Code's TUI runs raw and needs a
+   real CR (`\r`)**.
+2. **One burst containing `\r` reads as *pasted text*, not submit.** Fix, as Shell Citadel does it:
+   write the line, wait 60 ms, **send Return as a separate keystroke.**
+3. ⭐ **An OSC terminated by ST (`ESC \`) wedged the parser FOREVER.** The handler saw the `ESC` and
+   **returned early without recording it**, so the terminator could never match and it swallowed the
+   whole stream. Signature: **`in 12,207 · ink 0`.** Test: `BEL → ink 13 ✓ · ST → ink 0 ✗`.
+4. **The size was measured and never sent.** `resizePTY` bailed unless already connected — it is
+   called from `onAppear`, *before* connect — **and** `resize(for:)` early-returned when the
+   dimensions already matched. tmux gave the proof: `client /dev/ttys002 80x24`, the original
+   request. Rows past the grid clamped onto the last row: **that is the tripled `Booping…`, not the
+   animation.**
+
+**His own catch, and it was right:** *"i think the slider may be competing with the word wrap"* —
+column count was measured with `UIFont.monospacedSystemFont` **always**, ignoring the face drawn.
+
+**Wrap collisions were glyph substitution:** the spinner (`✽ ✳ ·`) and box rules (`─`) are absent
+from SF Mono, so iOS substituted different advance widths and rows drew wider than their cells
+**even with the right cell count.** Truncation cannot fix a row that is wrong before it is clipped.
+**Fix: a `Canvas` renderer** — every cell at a computed `x,y`, clipped to its own cell, backgrounds
+painted. (His words for it: *"the 'erap collision' is in your 'thinking' animations ant the
+horizontal ansi lines"*; *"nesting is like photosynthesizing and the asterics and the color changes
+i call that animation."*)
+
+> **🧪 THE METHOD, which is the transferable part:** three fixes shipped on reasoning alone and not
+> one was the cause. What closed it was **numbers on a strip under the screen** — `in` (bytes
+> arrived) → `ink` (cells written) → `oob` (cursor moves outside the grid). Each halved the
+> remaining possibilities. **Instrument, do not reason.**
+
+### ▶️ OPEN
+- **`oob` has never been read.** Build 98 is installed but was never reconnected. **`oob 0` proves
+  the Mac is drawing for his exact grid and the doubled spinner cannot recur.**
+- ⚠️ **`window-size latest` is still set on his `MB Claude` tmux session** — an earlier build of mine
+  set it and **only the code was removed, not the setting.** That is why the window grew and shrank
+  as he typed on each device. tmux's own default `smallest` behaves once the size is reported.
+- **Scrollback** — tmux holds the history; local buffering vs driving copy-mode is undecided.
+- **ANSI coverage** is good (256-colour cube, 24-bit, scroll regions, alternate screen, insert/delete)
+  but untested beyond what tmux and Claude Code emit.
