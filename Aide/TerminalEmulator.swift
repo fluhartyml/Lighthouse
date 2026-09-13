@@ -134,8 +134,33 @@ final class TerminalEmulator {
 
     // MARK: - Feeding
 
+    /// ─────────────────────────────────────────────────────────────────────────────
+    /// ⛔ SCALARS, NOT CHARACTERS — AND THIS WAS THE BUG THAT RUINED THE SCREEN.
+    ///
+    /// `for ch in text` walks GRAPHEME CLUSTERS, and Swift treats **"\r\n" as ONE
+    /// Character**. So a CRLF matched neither `case "\r"` nor `case "\n"`, fell through
+    /// to `default`, passed the printable guard (the cluster is not `isASCII`) and was
+    /// PUT INTO A CELL as if it were a letter.
+    ///
+    /// Every CRLF in the stream therefore did nothing: the cursor never moved down, and
+    /// tmux went on addressing rows that this side had never reached. That is the whole
+    /// of what Michael was seeing — blocks of text repeated a few rows apart, the status
+    /// bar drawn twice, the spinner landing on top of a sentence. Not size, not wrapping,
+    /// not glyph substitution.
+    ///
+    /// 🧪 HOW IT WAS FOUND, because reasoning had already produced three wrong answers:
+    /// the same captured tmux stream was fed to this emulator and to `pyte`, a reference
+    /// VT emulator, and the prefix length was bisected to the first byte at which the two
+    /// screens disagreed. At that byte the reference cursor was on row 14 and this one was
+    /// on row 2, with a run of `ESC[K \r\n` in between. The instrument named the line;
+    /// no amount of reading the code had.
+    ///
+    /// ⚠️ It was INTERMITTENT in the worst way: when a `\r` ended one read and the `\n`
+    /// began the next, they arrived as separate Characters and worked perfectly. The bug
+    /// came and went with network packet boundaries.
+    /// ─────────────────────────────────────────────────────────────────────────────
     func feed(_ text: String) {
-        for ch in text { consume(ch) }
+        for scalar in text.unicodeScalars { consume(Character(scalar)) }
         revision &+= 1
     }
 
