@@ -70,18 +70,12 @@ struct TerminalRoomView: View {
                 }
             }
         }
-        .sheet(isPresented: $showingSettings) {
-            NavigationStack {
-                ConnectionSettingsView(profile: $profile, password: $password)
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") {
-                                saveProfile()
-                                showingSettings = false
-                            }
-                        }
-                    }
-            }
+        // ⚠️ NO "Done" BUTTON ADDED HERE. ConnectionSettingsView brings its own, and
+        // wrapping it in a second one put TWO side by side on his phone — caught on a
+        // screenshot, 2026-09-13 10:35. Saving hangs off onDismiss instead, which fires
+        // for the sheet's own Done and for a swipe-down alike.
+        .sheet(isPresented: $showingSettings, onDismiss: saveProfile) {
+            ConnectionSettingsView(profile: $profile, password: $password)
         }
         .onAppear(perform: loadProfile)
     }
