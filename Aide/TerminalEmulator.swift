@@ -1,0 +1,477 @@
+//
+//  TerminalEmulator.swift
+//  Lighthouse
+//
+//  The part that turns `[38;5;246m` and `[20;1H` into a picture.
+//
+//  Michael, 2026-09-13, after seeing the raw stream on his phone: "i think this is
+//  called emulation, if i remember my trminal is not set to the right emulation."
+//
+//  He had the right word and the wrong end. `TERM` is already `xterm-256color`, which
+//  is what makes the Mac EMIT those codes, and that is correct — the missing piece was
+//  always on this side. A terminal emulator is a screen of cells plus a cursor plus a
+//  parser that moves one and writes the other. Without it you see the instructions
+//  instead of the result.
+//
+//  ─────────────────────────────────────────────────────────────────────────────
+//  WHAT THIS IS NOT. It is not a complete VT100/xterm. It handles what tmux and a
+//  full-screen Swift TUI actually emit: absolute and relative cursor moves, erase to
+//  end of line and screen, SGR colour and attributes, scroll regions, line and
+//  character insert/delete, and the alternate screen. Sixel, mouse reporting,
+//  double-width characters and character sets are deliberately absent.
+//
+//  ⚠️ IT IS A GRID, NOT A TRANSCRIPT. A terminal has no history here — tmux keeps
+//  that, and asking it to redraw is what a real terminal does. Scrollback in the phone
+//  view would fight the redraw rather than extend it.
+//  ─────────────────────────────────────────────────────────────────────────────
+//
+
+import Foundation
+import SwiftUI
+
+// MARK: - Colour
+
+/// A cell colour. Kept as an INDEX rather than a resolved `Color` so the palette can
+/// change without rewriting the screen, and so the default is genuinely "whatever the
+/// view decides" rather than a hardcoded green.
+enum TerminalColor: Equatable {
+    case `default`
+    case indexed(Int)          // 0–255, the xterm cube
+    case rgb(UInt8, UInt8, UInt8)
+}
+
+struct TerminalStyle: Equatable {
+    var fg: TerminalColor = .default
+    var bg: TerminalColor = .default
+    var bold = false
+    var faint = false
+    var italic = false
+    var underline = false
+    var inverse = false
+
+    static let plain = TerminalStyle()
+}
+
+struct TerminalCell: Equatable {
+    var ch: Character = " "
+    var style: TerminalStyle = .plain
+
+    static let blank = TerminalCell()
+}
+
+// MARK: - The emulator
+
+@MainActor
+@Observable
+final class TerminalEmulator {
+
+    private(set) var rows: Int
+    private(set) var cols: Int
+
+    /// The visible grid. Row-major, always exactly `rows` × `cols`.
+    private(set) var grid: [[TerminalCell]]
+
+    private(set) var cursorRow = 0
+    private(set) var cursorCol = 0
+    private(set) var cursorVisible = true
+
+    /// Bumped on every change so SwiftUI has one cheap thing to observe instead of
+    /// diffing a two-thousand-cell array.
+    private(set) var revision = 0
+
+    private var style = TerminalStyle.plain
+    private var savedCursor: (row: Int, col: Int)?
+
+    /// The DECSTBM scroll region, inclusive. tmux sets this constantly.
+    private var scrollTop = 0
+    private var scrollBottom: Int
+
+    /// Set when the far side switches to the alternate screen (`?1049h`) — tmux and
+    /// any full-screen program do this immediately. The primary screen is kept so
+    /// leaving the alternate one restores what was underneath, which is what makes
+    /// quitting an editor put the shell back.
+    private var alternate = false
+    private var primaryGrid: [[TerminalCell]]?
+    private var primaryCursor: (row: Int, col: Int)?
+
+    // Parser state
+    private enum ParseState { case ground, escape, csi, osc, charset }
+    private var state: ParseState = .ground
+    private var csiBuffer = ""
+    private var oscBuffer = ""
+
+    init(rows: Int = 24, cols: Int = 80) {
+        self.rows = rows
+        self.cols = cols
+        self.scrollBottom = rows - 1
+        self.grid = Array(repeating: Array(repeating: .blank, count: cols), count: rows)
+    }
+
+    // MARK: - Feeding
+
+    func feed(_ text: String) {
+        for ch in text { consume(ch) }
+        revision &+= 1
+    }
+
+    func reset() {
+        grid = Array(repeating: Array(repeating: .blank, count: cols), count: rows)
+        cursorRow = 0; cursorCol = 0
+        style = .plain
+        scrollTop = 0; scrollBottom = rows - 1
+        alternate = false; primaryGrid = nil; primaryCursor = nil
+        state = .ground; csiBuffer = ""; oscBuffer = ""
+        revision &+= 1
+    }
+
+    /// Resize the grid, keeping what fits.
+    ///
+    /// Content is preserved from the TOP rather than the bottom because the far side
+    /// redraws anyway; the only job here is to not crash and not flash empty.
+    func resize(rows newRows: Int, cols newCols: Int) {
+        guard newRows > 0, newCols > 0, newRows != rows || newCols != cols else { return }
+        var next = Array(repeating: Array(repeating: TerminalCell.blank, count: newCols),
+                         count: newRows)
+        for r in 0..<min(rows, newRows) {
+            for c in 0..<min(cols, newCols) { next[r][c] = grid[r][c] }
+        }
+        grid = next
+        rows = newRows; cols = newCols
+        scrollTop = 0; scrollBottom = newRows - 1
+        cursorRow = min(cursorRow, newRows - 1)
+        cursorCol = min(cursorCol, newCols - 1)
+        revision &+= 1
+    }
+
+    // MARK: - The parser
+
+    private func consume(_ ch: Character) {
+        switch state {
+        case .ground:  ground(ch)
+        case .escape:  escape(ch)
+        case .csi:     csi(ch)
+        case .osc:     osc(ch)
+        case .charset: state = .ground          // ESC ( X and friends — consumed, ignored
+        }
+    }
+
+    private func ground(_ ch: Character) {
+        switch ch {
+        case "\u{1B}": state = .escape; csiBuffer = ""
+        case "\r":     cursorCol = 0
+        case "\n":     lineFeed()
+        case "\u{08}": cursorCol = max(0, cursorCol - 1)
+        case "\t":     cursorCol = min(cols - 1, ((cursorCol / 8) + 1) * 8)
+        case "\u{07}": break                    // bell — a phone has no business ringing
+        default:
+            guard !ch.isASCII || ch.asciiValue.map({ $0 >= 0x20 }) ?? true else { return }
+            put(ch)
+        }
+    }
+
+    private func escape(_ ch: Character) {
+        switch ch {
+        case "[":  state = .csi; csiBuffer = ""
+        case "]":  state = .osc; oscBuffer = ""
+        case "(", ")", "*", "+": state = .charset
+        case "7":  savedCursor = (cursorRow, cursorCol); state = .ground
+        case "8":  if let s = savedCursor { cursorRow = s.row; cursorCol = s.col }; state = .ground
+        case "M":  reverseLineFeed(); state = .ground
+        case "D":  lineFeed(); state = .ground
+        case "E":  cursorCol = 0; lineFeed(); state = .ground
+        case "c":  reset(); state = .ground
+        default:   state = .ground
+        }
+    }
+
+    /// CSI runs until a byte in 0x40–0x7E. Everything before it is parameters.
+    private func csi(_ ch: Character) {
+        guard let a = ch.asciiValue else { state = .ground; return }
+        if a >= 0x40 && a <= 0x7E {
+            dispatchCSI(final: ch, params: csiBuffer)
+            state = .ground
+            csiBuffer = ""
+        } else {
+            csiBuffer.append(ch)
+        }
+    }
+
+    /// OSC is a window title or similar, terminated by BEL or ESC \. Nothing here uses
+    /// it, but it MUST be consumed or its text prints as garbage.
+    private func osc(_ ch: Character) {
+        if ch == "\u{07}" { state = .ground; oscBuffer = ""; return }
+        if ch == "\u{1B}" { return }
+        if ch == "\\" && oscBuffer.hasSuffix("\u{1B}") { state = .ground; oscBuffer = ""; return }
+        oscBuffer.append(ch)
+    }
+
+    private func dispatchCSI(final: Character, params: String) {
+        let priv = params.hasPrefix("?")
+        let body = priv ? String(params.dropFirst()) : params
+        let nums = body.split(separator: ";", omittingEmptySubsequences: false).map { Int($0) }
+        func p(_ i: Int, _ fallback: Int = 1) -> Int {
+            guard i < nums.count, let v = nums[i], v != 0 else { return fallback }
+            return v
+        }
+        func p0(_ i: Int) -> Int {
+            guard i < nums.count, let v = nums[i] else { return 0 }
+            return v
+        }
+
+        switch final {
+        case "A": cursorRow = max(scrollTop, cursorRow - p(0))
+        case "B": cursorRow = min(scrollBottom, cursorRow + p(0))
+        case "C": cursorCol = min(cols - 1, cursorCol + p(0))
+        case "D": cursorCol = max(0, cursorCol - p(0))
+        case "E": cursorRow = min(rows - 1, cursorRow + p(0)); cursorCol = 0
+        case "F": cursorRow = max(0, cursorRow - p(0)); cursorCol = 0
+        case "G": cursorCol = clamp(p(0) - 1, 0, cols - 1)
+        case "d": cursorRow = clamp(p(0) - 1, 0, rows - 1)
+        case "H", "f":
+            cursorRow = clamp(p(0) - 1, 0, rows - 1)
+            cursorCol = clamp(p(1) - 1, 0, cols - 1)
+        case "J": eraseInDisplay(p0(0))
+        case "K": eraseInLine(p0(0))
+        case "L": insertLines(p(0))
+        case "M": deleteLines(p(0))
+        case "P": deleteChars(p(0))
+        case "@": insertChars(p(0))
+        case "X": eraseChars(p(0))
+        case "S": scrollUp(p(0))
+        case "T": scrollDown(p(0))
+        case "m": applySGR(nums)
+        case "r":
+            scrollTop = clamp(p(0) - 1, 0, rows - 1)
+            scrollBottom = clamp(nums.count > 1 ? p(1, rows) - 1 : rows - 1, 0, rows - 1)
+            if scrollBottom <= scrollTop { scrollTop = 0; scrollBottom = rows - 1 }
+            cursorRow = scrollTop; cursorCol = 0
+        case "s": savedCursor = (cursorRow, cursorCol)
+        case "u": if let s = savedCursor { cursorRow = s.row; cursorCol = s.col }
+        case "h": setMode(nums, private: priv, on: true)
+        case "l": setMode(nums, private: priv, on: false)
+        default: break
+        }
+    }
+
+    private func setMode(_ nums: [Int?], private priv: Bool, on: Bool) {
+        guard priv else { return }
+        for n in nums.compactMap({ $0 }) {
+            switch n {
+            case 25: cursorVisible = on
+            case 1049, 1047, 47: on ? enterAlternate() : leaveAlternate()
+            default: break
+            }
+        }
+    }
+
+    // MARK: - Alternate screen
+
+    private func enterAlternate() {
+        guard !alternate else { return }
+        primaryGrid = grid
+        primaryCursor = (cursorRow, cursorCol)
+        grid = Array(repeating: Array(repeating: .blank, count: cols), count: rows)
+        cursorRow = 0; cursorCol = 0
+        alternate = true
+    }
+
+    private func leaveAlternate() {
+        guard alternate, let saved = primaryGrid else { return }
+        grid = saved
+        if let c = primaryCursor { cursorRow = min(c.row, rows - 1); cursorCol = min(c.col, cols - 1) }
+        primaryGrid = nil; primaryCursor = nil
+        alternate = false
+    }
+
+    // MARK: - Drawing primitives
+
+    private func put(_ ch: Character) {
+        if cursorCol >= cols { cursorCol = 0; lineFeed() }
+        grid[cursorRow][cursorCol] = TerminalCell(ch: ch, style: style)
+        cursorCol += 1
+    }
+
+    private func lineFeed() {
+        if cursorRow == scrollBottom {
+            scrollUp(1)
+        } else if cursorRow < rows - 1 {
+            cursorRow += 1
+        }
+    }
+
+    private func reverseLineFeed() {
+        if cursorRow == scrollTop { scrollDown(1) } else { cursorRow = max(0, cursorRow - 1) }
+    }
+
+    private func scrollUp(_ n: Int) {
+        guard scrollBottom >= scrollTop else { return }
+        for _ in 0..<n {
+            grid.remove(at: scrollTop)
+            grid.insert(Array(repeating: .blank, count: cols), at: scrollBottom)
+        }
+    }
+
+    private func scrollDown(_ n: Int) {
+        guard scrollBottom >= scrollTop else { return }
+        for _ in 0..<n {
+            grid.remove(at: scrollBottom)
+            grid.insert(Array(repeating: .blank, count: cols), at: scrollTop)
+        }
+    }
+
+    private func eraseInLine(_ mode: Int) {
+        switch mode {
+        case 0: for c in cursorCol..<cols { grid[cursorRow][c] = .blank }
+        case 1: for c in 0...min(cursorCol, cols - 1) { grid[cursorRow][c] = .blank }
+        default: grid[cursorRow] = Array(repeating: .blank, count: cols)
+        }
+    }
+
+    private func eraseInDisplay(_ mode: Int) {
+        switch mode {
+        case 0:
+            eraseInLine(0)
+            if cursorRow + 1 < rows {
+                for r in (cursorRow + 1)..<rows { grid[r] = Array(repeating: .blank, count: cols) }
+            }
+        case 1:
+            eraseInLine(1)
+            if cursorRow > 0 {
+                for r in 0..<cursorRow { grid[r] = Array(repeating: .blank, count: cols) }
+            }
+        default:
+            grid = Array(repeating: Array(repeating: .blank, count: cols), count: rows)
+        }
+    }
+
+    private func insertLines(_ n: Int) {
+        guard cursorRow >= scrollTop, cursorRow <= scrollBottom else { return }
+        for _ in 0..<n {
+            grid.remove(at: scrollBottom)
+            grid.insert(Array(repeating: .blank, count: cols), at: cursorRow)
+        }
+    }
+
+    private func deleteLines(_ n: Int) {
+        guard cursorRow >= scrollTop, cursorRow <= scrollBottom else { return }
+        for _ in 0..<n {
+            grid.remove(at: cursorRow)
+            grid.insert(Array(repeating: .blank, count: cols), at: scrollBottom)
+        }
+    }
+
+    private func deleteChars(_ n: Int) {
+        var row = grid[cursorRow]
+        for _ in 0..<n where cursorCol < row.count {
+            row.remove(at: cursorCol)
+            row.append(.blank)
+        }
+        grid[cursorRow] = row
+    }
+
+    private func insertChars(_ n: Int) {
+        var row = grid[cursorRow]
+        for _ in 0..<n where cursorCol < row.count {
+            row.insert(.blank, at: cursorCol)
+            row.removeLast()
+        }
+        grid[cursorRow] = row
+    }
+
+    private func eraseChars(_ n: Int) {
+        for c in cursorCol..<min(cols, cursorCol + n) { grid[cursorRow][c] = .blank }
+    }
+
+    // MARK: - SGR
+
+    private func applySGR(_ nums: [Int?]) {
+        if nums.isEmpty || (nums.count == 1 && (nums[0] == nil || nums[0] == 0)) {
+            style = .plain
+            return
+        }
+        var i = 0
+        let values = nums.map { $0 ?? 0 }
+        while i < values.count {
+            let n = values[i]
+            switch n {
+            case 0:  style = .plain
+            case 1:  style.bold = true
+            case 2:  style.faint = true
+            case 3:  style.italic = true
+            case 4:  style.underline = true
+            case 7:  style.inverse = true
+            case 22: style.bold = false; style.faint = false
+            case 23: style.italic = false
+            case 24: style.underline = false
+            case 27: style.inverse = false
+            case 30...37:  style.fg = .indexed(n - 30)
+            case 39:       style.fg = .default
+            case 40...47:  style.bg = .indexed(n - 40)
+            case 49:       style.bg = .default
+            case 90...97:  style.fg = .indexed(n - 90 + 8)
+            case 100...107: style.bg = .indexed(n - 100 + 8)
+            case 38, 48:
+                // 38;5;n — palette index. 38;2;r;g;b — direct colour.
+                guard i + 1 < values.count else { i = values.count; break }
+                let target = values[i + 1]
+                if target == 5, i + 2 < values.count {
+                    let c = TerminalColor.indexed(values[i + 2])
+                    if n == 38 { style.fg = c } else { style.bg = c }
+                    i += 2
+                } else if target == 2, i + 4 < values.count {
+                    let c = TerminalColor.rgb(UInt8(clamping: values[i + 2]),
+                                              UInt8(clamping: values[i + 3]),
+                                              UInt8(clamping: values[i + 4]))
+                    if n == 38 { style.fg = c } else { style.bg = c }
+                    i += 4
+                }
+            default: break
+            }
+            i += 1
+        }
+    }
+
+    private func clamp(_ v: Int, _ lo: Int, _ hi: Int) -> Int { min(max(v, lo), hi) }
+}
+
+// MARK: - Palette
+
+enum TerminalPalette {
+
+    /// The xterm 256-colour cube, resolved on demand.
+    ///
+    /// Built rather than tabulated: 16 named, then a 6×6×6 cube, then 24 greys. The
+    /// arithmetic IS the specification, and a 256-entry literal would be a place for a
+    /// typo to hide.
+    static func color(_ index: Int) -> Color {
+        switch index {
+        case 0:  return Color(red: 0.00, green: 0.00, blue: 0.00)
+        case 1:  return Color(red: 0.80, green: 0.15, blue: 0.15)
+        case 2:  return Color(red: 0.20, green: 0.75, blue: 0.25)
+        case 3:  return Color(red: 0.80, green: 0.70, blue: 0.20)
+        case 4:  return Color(red: 0.25, green: 0.45, blue: 0.90)
+        case 5:  return Color(red: 0.75, green: 0.30, blue: 0.75)
+        case 6:  return Color(red: 0.20, green: 0.75, blue: 0.75)
+        case 7:  return Color(red: 0.85, green: 0.85, blue: 0.85)
+        case 8:  return Color(white: 0.45)
+        case 9:  return Color(red: 1.00, green: 0.35, blue: 0.35)
+        case 10: return Color(red: 0.40, green: 0.95, blue: 0.45)
+        case 11: return Color(red: 0.98, green: 0.90, blue: 0.35)
+        case 12: return Color(red: 0.45, green: 0.65, blue: 1.00)
+        case 13: return Color(red: 0.95, green: 0.50, blue: 0.95)
+        case 14: return Color(red: 0.40, green: 0.95, blue: 0.95)
+        case 15: return Color(white: 1.00)
+        case 16...231:
+            let i = index - 16
+            let steps: [Double] = [0, 95, 135, 175, 215, 255].map { $0 / 255.0 }
+            return Color(red: steps[(i / 36) % 6],
+                         green: steps[(i / 6) % 6],
+                         blue: steps[i % 6])
+        case 232...255:
+            let level = (8.0 + Double(index - 232) * 10.0) / 255.0
+            return Color(white: level)
+        default:
+            return Color(white: 0.85)
+        }
+    }
+}

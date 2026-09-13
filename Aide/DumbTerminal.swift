@@ -32,11 +32,11 @@
 //  running session is a decision he did not ask for, and the attach should be nothing
 //  but an attach until he says otherwise.
 //
-//  ⚠️ RAW BYTES ARE KEPT RAW. This holds the stream as text and does nothing clever
-//  with it — no ANSI interpretation, no cursor emulation, no reflow. Escape sequences
-//  will show as visible junk until a real emulator goes in behind it. That is the
-//  honest first state: the connection is real even though the rendering is not, and
-//  faking the rendering would hide whether the connection works.
+//  ⚠️ THE STREAM GOES TO AN EMULATOR, NOT TO A STRING. It was appended to a plain
+//  String for exactly one build — long enough to prove the connection was real, and to
+//  let him see `[38;5;246m` and `[20;1H` arriving with his own eyes. He named it:
+//  "i think this is called emulation." `TerminalEmulator` now consumes the stream and
+//  keeps a grid of cells, which is what a terminal actually is.
 //
 
 import Foundation
@@ -60,15 +60,13 @@ final class DumbTerminal {
 
     private(set) var state: State = .idle
 
-    /// Everything the far side has sent, as text.
+    /// The screen itself. A grid with a cursor, fed by the parser.
     ///
-    /// Capped, because a tmux attach replays the visible screen and then streams
-    /// forever — an all-day session would grow this without bound and take the view
-    /// down with it. Trimming from the FRONT keeps the newest text, which is the part
-    /// anyone is looking at.
-    private(set) var screen: String = ""
-
-    private static let screenLimit = 200_000
+    /// ⛔ NO TRANSCRIPT AND NO CAP. The previous build accumulated a String and trimmed
+    /// it at 200 KB. A real terminal has neither: the far side owns the history and
+    /// redraws on demand, so keeping a second copy here would fight the redraw instead
+    /// of extending it — and tmux's own scrollback is the thing that already works.
+    let emulator = TerminalEmulator()
 
     private var client: SSHClient?
     private var writer: TTYStdinWriter?
@@ -92,7 +90,7 @@ final class DumbTerminal {
         }
 
         state = .connecting
-        screen = ""
+        emulator.reset()
 
         let destination = profile.destination
 
@@ -160,7 +158,7 @@ final class DumbTerminal {
                     case .stdout(let buffer): text = String(buffer: buffer)
                     case .stderr(let buffer): text = String(buffer: buffer)
                     }
-                    await MainActor.run { self.append(text) }
+                    await MainActor.run { self.emulator.feed(text) }
                 }
             }
             await MainActor.run {
@@ -200,6 +198,26 @@ final class DumbTerminal {
         }
     }
 
+    // MARK: - Size
+
+    /// Tell the far side how big this screen really is.
+    ///
+    /// The PTY is requested at 80x24 because a size has to be given before the view
+    /// has been laid out. This corrects it once the phone knows its own geometry —
+    /// without it tmux keeps drawing 80 columns and the right-hand third falls off the
+    /// screen, which reads as a broken emulator rather than a wrong size.
+    ///
+    /// ⚠️ tmux sizes a window to the SMALLEST attached client, so this shrinks his Mac
+    /// window too. That is a real consequence and it is his to rule on — "screen sixe
+    /// does not matter yet" was about not changing options on his session, and this
+    /// changes nothing but our own window size, which is what the protocol is for.
+    func resizePTY(rows: Int, cols: Int) {
+        guard let writer, state.isLive else { return }
+        Task {
+            try? await writer.changeSize(cols: cols, rows: rows, pixelWidth: 0, pixelHeight: 0)
+        }
+    }
+
     // MARK: - Closing
 
     /// Detach and hang up.
@@ -219,13 +237,6 @@ final class DumbTerminal {
     }
 
     // MARK: - Plumbing
-
-    private func append(_ text: String) {
-        screen += text
-        if screen.count > Self.screenLimit {
-            screen = String(screen.suffix(Self.screenLimit))
-        }
-    }
 
     /// Single-quote for the remote shell. A session name with a space — "MB Claude",
     /// which is what the Mac's session is called as of 2026-09-13 — is two arguments

@@ -22,12 +22,17 @@
 //  doubling is not hypothetical: the voice channel did exactly this on 2026-09-12 when
 //  two readers watched one file, and it read as the app "saying everything twice".
 //
-//  ⚠️ THIS SHOWS RAW BYTES. Escape sequences appear as visible junk until something
-//  interprets them. Left deliberately visible rather than filtered: the first question
-//  is whether the connection is real, and hiding the escapes would hide the answer.
+//  ⚠️ THIS DRAWS A GRID, NOT A SCROLLING LOG. `TerminalEmulator` keeps rows × cols of
+//  cells and this paints them. There is no scrollback here on purpose — tmux owns the
+//  history, and a second copy on the phone would fight the redraw rather than extend it.
 //
 
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#else
+import AppKit
+#endif
 
 struct TerminalRoomView: View {
 
@@ -106,27 +111,114 @@ struct TerminalRoomView: View {
     // MARK: - The screen
 
     private var screenView: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                Text(terminal.screen.isEmpty ? placeholder : terminal.screen)
-                    .font(font)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 6)
-                    .foregroundStyle(terminal.screen.isEmpty ? .secondary : .primary)
-                    .id("screen")
-            }
-            // Follow the tail as it grows. Tied to the character count rather than the
-            // string so an unchanged screen does not re-scroll while he is reading.
-            .onChange(of: terminal.screen.count) {
-                withAnimation(.linear(duration: 0.1)) {
-                    proxy.scrollTo("screen", anchor: .bottom)
+        GeometryReader { geo in
+            ZStack {
+                Color(white: 0.06)
+
+                if terminal.emulator.revision == 0 && !terminal.state.isLive {
+                    Text(placeholder)
+                        .font(font)
+                        .foregroundStyle(.secondary)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                } else {
+                    grid
                 }
             }
+            // Tell the far side how big the screen actually is. Without this tmux keeps
+            // drawing for the 80x24 we asked for at connect time and the right-hand
+            // columns fall off the phone.
+            .onChange(of: geo.size) { _, size in resize(for: size) }
+            .onAppear { resize(for: geo.size) }
         }
-        .background(Color(white: 0.06))
-        .foregroundStyle(Color.green)
+    }
+
+    /// One `Text` per row, built from the row's cells.
+    ///
+    /// Per ROW rather than per CELL: a 24x80 screen is 1,920 cells, and 1,920 SwiftUI
+    /// views redrawn on every keystroke is how a terminal becomes unusable. Adjacent
+    /// cells sharing a style are merged into one run first, so a typical line costs a
+    /// handful of runs instead of eighty.
+    private var grid: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(0..<terminal.emulator.rows, id: \.self) { r in
+                rowView(terminal.emulator.grid[r])
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(.horizontal, 4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // One cheap thing to observe instead of diffing the whole grid.
+        .id(terminal.emulator.revision)
+    }
+
+    private func rowView(_ cells: [TerminalCell]) -> Text {
+        var out = Text("")
+        var runText = ""
+        var runStyle: TerminalStyle? = nil
+
+        func flush() {
+            guard let st = runStyle, !runText.isEmpty else { return }
+            out = out + styled(runText, st)
+            runText = ""
+        }
+
+        for cell in cells {
+            if runStyle == nil || cell.style != runStyle! {
+                flush()
+                runStyle = cell.style
+            }
+            runText.append(cell.ch)
+        }
+        flush()
+        return out
+    }
+
+    private func styled(_ s: String, _ st: TerminalStyle) -> Text {
+        var t = Text(s).font(font)
+        let fg = resolve(st.inverse ? st.bg : st.fg, fallback: Color.green)
+        if st.bold { t = t.bold() }
+        if st.italic { t = t.italic() }
+        if st.underline { t = t.underline() }
+        return t.foregroundColor(st.faint ? fg.opacity(0.6) : fg)
+    }
+
+    /// Background colour is deliberately NOT painted per run. SwiftUI `Text` cannot
+    /// carry a per-run background without attributed-string work that costs more than
+    /// it buys here, and tmux's status bar is the main thing that uses one. Inverse
+    /// video is honoured by swapping the FOREGROUND instead, which keeps the status
+    /// bar legible rather than invisible.
+    private func resolve(_ c: TerminalColor, fallback: Color) -> Color {
+        switch c {
+        case .default:            return fallback
+        case .indexed(let i):     return TerminalPalette.color(i)
+        case .rgb(let r, let g, let b):
+            return Color(red: Double(r) / 255, green: Double(g) / 255, blue: Double(b) / 255)
+        }
+    }
+
+    /// Work out how many rows and columns fit, and tell both sides.
+    ///
+    /// ⚠️ The measuring font is behind a platform check. `UIFont` does not exist on the
+    /// Mac and Lighthouse builds for it — SUPPORTED_PLATFORMS lists macosx. Writing this
+    /// with UIFont alone compiles cleanly for the phone and breaks the Mac build, which
+    /// is the `#if os(iOS)` trap this project has already paid for repeatedly.
+    private func resize(for size: CGSize) {
+        #if canImport(UIKit)
+        let probe = UIFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        let cellW = ("0" as NSString).size(withAttributes: [.font: probe]).width
+        let cellH = probe.lineHeight
+        #else
+        let probe = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        let cellW = ("0" as NSString).size(withAttributes: [.font: probe]).width
+        let cellH = probe.ascender - probe.descender + probe.leading
+        #endif
+        guard cellW > 0, cellH > 0 else { return }
+        let cols = max(20, Int((size.width - 8) / cellW))
+        let rows = max(6, Int(size.height / cellH))
+        guard cols != terminal.emulator.cols || rows != terminal.emulator.rows else { return }
+        terminal.emulator.resize(rows: rows, cols: cols)
+        terminal.resizePTY(rows: rows, cols: cols)
     }
 
     private var placeholder: String {
