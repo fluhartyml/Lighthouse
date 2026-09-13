@@ -261,6 +261,7 @@ struct TerminalRoomView: View {
             Text(statusLabel)
             Text("in \(terminal.charsReceived)")
             Text("\(terminal.emulator.cols)x\(terminal.emulator.rows)")
+            Text("ink \(terminal.emulator.nonBlankCells)")
             if !terminal.lastNote.isEmpty {
                 Text(terminal.lastNote).lineLimit(1).truncationMode(.middle)
             }
@@ -286,9 +287,15 @@ struct TerminalRoomView: View {
                 .lineLimit(1...4)
                 .focused($draftFocused)
                 #if os(iOS)
-                .textInputAutocapitalization(.never)
+                .textInputAutocapitalization(.sentences)
                 #endif
-                .autocorrectionDisabled()
+                // Spell checking and predictive text ON, at his request 2026-09-13:
+                // "the keyboard needs predictive text and spell checking". They were
+                // off because a terminal usually wants bytes untouched — but this field
+                // is not a terminal, it is a place a person composes a sentence before
+                // sending it, and he is dyslexic. The correction happens BEFORE the
+                // send, so nothing untouched ever reaches the far side.
+                .autocorrectionDisabled(false)
                 .onSubmit(sendDraft)
                 .submitLabel(.send)
 

@@ -107,6 +107,16 @@ final class TerminalEmulator {
         self.grid = Array(repeating: Array(repeating: .blank, count: cols), count: rows)
     }
 
+    /// How many cells hold something other than a space.
+    ///
+    /// A diagnostic, and a load-bearing one: "no text on screen" with 54,650 characters
+    /// received has exactly two remaining explanations — the parser consumed everything
+    /// and wrote nothing, or it wrote a grid the view is failing to draw. This number
+    /// separates them, and nothing else on the phone can.
+    var nonBlankCells: Int {
+        grid.reduce(0) { $0 + $1.reduce(0) { $0 + ($1.ch == " " ? 0 : 1) } }
+    }
+
     // MARK: - Feeding
 
     func feed(_ text: String) {
