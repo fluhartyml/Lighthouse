@@ -565,11 +565,20 @@ struct TerminalRoomView: View {
     /// ever made unconditional, this room has no exit and a chevron has to come back.
     private var controlStrip: some View {
         HStack(spacing: 8) {
+            // ⛔ FIXED SIZE, AND THIS IS WHY. The instruments string is wider than a
+            // portrait row, and SwiftUI compressed the LABEL rather than the text beside
+            // it — the bolt and the word both vanished. Michael, 2026-09-13: "now im in
+            // portrait the lightning bolt is gone."
+            //
+            // A control that can be squeezed out of existence by a diagnostic is the wrong
+            // way round: the diagnostic is the thing that may be cut.
             Button(action: toggleConnection) {
                 Label(statusLabel, systemImage: statusSymbol)
                     .labelStyle(.titleAndIcon)
             }
             .buttonStyle(.plain)
+            .fixedSize()
+            .layoutPriority(1)
             .disabled(terminal.state == .connecting)
 
             // The instruments. They truncate rather than push the controls off the row —
@@ -587,11 +596,15 @@ struct TerminalRoomView: View {
                 Image(systemName: draftFocused ? "keyboard.chevron.compact.down" : "keyboard")
             }
             .buttonStyle(.plain)
+            .fixedSize()
+            .layoutPriority(1)
 
             Menu { terminalMenu } label: {
                 Image(systemName: "ellipsis.circle")
             }
             .buttonStyle(.plain)
+            .fixedSize()
+            .layoutPriority(1)
         }
         .font(.system(size: 11, design: .monospaced))
         .padding(.horizontal, 8)
