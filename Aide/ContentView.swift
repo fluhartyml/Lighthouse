@@ -86,9 +86,10 @@ struct VaultTabView: View {
             // citadel till it works." The old SSH terminal and its whole stack were
             // removed to clear the bench; the dumb terminal goes in here.
             if showTerminal {
-                ContentUnavailableView("No terminal yet",
-                                       systemImage: "apple.terminal",
-                                       description: Text("The dumb terminal goes here."))
+                // Built 2026-09-13. A real PTY over SSH attached to the Mac's tmux
+                // session — his spec: "i dont want you to fake it i want it to be a
+                // 100% terminal connection."
+                NavigationStack { TerminalRoomView() }
             } else {
             NavigationStack {
                 Group {
