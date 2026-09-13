@@ -128,8 +128,17 @@ struct TerminalRoomView: View {
             // Tell the far side how big the screen actually is. Without this tmux keeps
             // drawing for the 80x24 we asked for at connect time and the right-hand
             // columns fall off the phone.
-            .onChange(of: geo.size) { _, size in resize(for: size) }
-            .onAppear { resize(for: geo.size) }
+            // ⚠️ DEFERRED OFF THE LAYOUT PASS. Resizing writes to @Observable state,
+            // and doing that while SwiftUI is measuring is "Modifying state during view
+            // update" — a purple warning at best and a crash at worst. A hop to the next
+            // runloop turn costs one frame and removes the whole class of failure.
+            .onChange(of: geo.size) { _, size in
+                DispatchQueue.main.async { resize(for: size) }
+            }
+            .onAppear {
+                let size = geo.size
+                DispatchQueue.main.async { resize(for: size) }
+            }
         }
     }
 
@@ -140,16 +149,23 @@ struct TerminalRoomView: View {
     /// cells sharing a style are merged into one run first, so a typical line costs a
     /// handful of runs instead of eighty.
     private var grid: some View {
+        // ⛔ ITERATE THE ARRAY, NEVER `0..<emulator.rows`. This crashed on every tap in
+        // build 86. A ForEach over a DYNAMIC range is captured when the view is built,
+        // and the grid is being resized and rewritten by the stream at the same time —
+        // so the range outlives the array it indexes and `grid[r]` runs off the end.
+        // Walking the array itself cannot disagree with its own length.
+        //
+        // ⛔ AND NO `.id(revision)` HERE. It looked like a cheap way to force a redraw
+        // and is the opposite: changing a view's identity DESTROYS and rebuilds the
+        // whole subtree on every chunk of output. @Observable already tracks the reads.
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(0..<terminal.emulator.rows, id: \.self) { r in
-                rowView(terminal.emulator.grid[r])
+            ForEach(Array(terminal.emulator.grid.enumerated()), id: \.offset) { _, row in
+                rowView(row)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .padding(.horizontal, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        // One cheap thing to observe instead of diffing the whole grid.
-        .id(terminal.emulator.revision)
     }
 
     private func rowView(_ cells: [TerminalCell]) -> Text {
