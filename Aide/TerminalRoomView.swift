@@ -74,7 +74,13 @@ struct TerminalRoomView: View {
                 Button {
                     toggleConnection()
                 } label: {
+                    // ⚠️ TITLE AND ICON, NOT ICON ALONE. A toolbar Label renders icon-only
+                    // by default, and this icon REPORTS STATE — a slashed bolt reads as
+                    // "not connected", not as "tap me to connect". He described it back as
+                    // "a picture of a lightning bolt with a 'no' slash", which is the icon
+                    // doing its job and the button failing at its own.
                     Label(statusLabel, systemImage: statusSymbol)
+                        .labelStyle(.titleAndIcon)
                 }
                 .disabled(terminal.state == .connecting)
             }
