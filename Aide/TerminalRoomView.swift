@@ -53,6 +53,11 @@ struct TerminalRoomView: View {
     /// Remembered so a font change can re-measure without waiting for a layout pass.
     @State private var lastScreenSize: CGSize = .zero
 
+    /// The measured cell box. The Canvas positions every glyph from this, so it must
+    /// come from the same arithmetic that chose the column count — one source, or the
+    /// drawing and the geometry disagree.
+    @State private var cellSize: CGSize = .zero
+
     private var font: Font {
         (TerminalFont(rawValue: fontName) ?? .systemMono).font(size: fontSize)
     }
@@ -190,76 +195,84 @@ struct TerminalRoomView: View {
         }
     }
 
-    /// One `Text` per row, built from the row's cells.
+    /// The screen, drawn cell by cell at computed coordinates.
     ///
-    /// Per ROW rather than per CELL: a 24x80 screen is 1,920 cells, and 1,920 SwiftUI
-    /// views redrawn on every keystroke is how a terminal becomes unusable. Adjacent
-    /// cells sharing a style are merged into one run first, so a typical line costs a
-    /// handful of runs instead of eighty.
+    /// ─────────────────────────────────────────────────────────────────────────────
+    /// ⛔ THIS IS NOT LAID-OUT TEXT, AND THAT IS THE ENTIRE POINT.
+    ///
+    /// It was a `Text` per row, with same-styled cells merged into runs. Every plain
+    /// ASCII row lined up perfectly and two kinds of row did not: the ones carrying the
+    /// spinner (✽ ✳ ·) and the ones carrying box-drawing rules (─). Michael found it by
+    /// looking rather than by reasoning: "the 'wrap collision' is in your 'thinking'
+    /// animations ant the horizontal ansi lines."
+    ///
+    /// The cause is glyph substitution. Neither of those characters exists in SF Mono,
+    /// so iOS quietly draws them from another font whose advance width is different. The
+    /// CELL COUNT was right; the row was physically wider than its 29 cells, so it ran
+    /// past the edge and shoved its neighbours out of position. Truncation cannot help —
+    /// the row is already wrong before it is clipped, and no column arithmetic fixes a
+    /// font the layout engine chose on its own.
+    ///
+    /// A terminal does not lay out text. It puts one glyph in one cell at a known x and
+    /// y, and a glyph that does not fit is clipped rather than allowed to move anything.
+    /// Drawing into a Canvas is how that is expressed here: position comes from
+    /// arithmetic, never from the text engine, so a substituted glyph is physically
+    /// unable to shift the row it sits in.
+    ///
+    /// ⚠️ ONE VIEW, NOT 406. A 29×14 screen is 406 cells. As SwiftUI views that is a
+    /// redraw storm on every chunk of output; as Canvas draw calls it is one view and
+    /// one pass.
+    /// ─────────────────────────────────────────────────────────────────────────────
     private var grid: some View {
-        // ⛔ ITERATE THE ARRAY, NEVER `0..<emulator.rows`. This crashed on every tap in
-        // build 86. A ForEach over a DYNAMIC range is captured when the view is built,
-        // and the grid is being resized and rewritten by the stream at the same time —
-        // so the range outlives the array it indexes and `grid[r]` runs off the end.
-        // Walking the array itself cannot disagree with its own length.
-        //
-        // ⛔ AND NO `.id(revision)` HERE. It looked like a cheap way to force a redraw
-        // and is the opposite: changing a view's identity DESTROYS and rebuilds the
-        // whole subtree on every chunk of output. @Observable already tracks the reads.
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(terminal.emulator.grid.enumerated()), id: \.offset) { _, row in
-                // ⛔ ONE LINE PER ROW, ALWAYS. A grid row that WRAPS stops being a grid:
-                // it takes two visual lines, shoves every row below it down, and the
-                // screen reads as interleaved nonsense — "gBuildw93rinstalled." was two
-                // rows overlapping, not a parser fault. Truncating loses the tail of an
-                // over-wide line; wrapping loses the whole screen.
-                rowView(row)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        Canvas(rendersAsynchronously: false) { context, _ in
+            let face = TerminalFont(rawValue: fontName) ?? .systemMono
+            let glyphFont = face.font(size: fontSize)
+            let cw = cellSize.width
+            let ch = cellSize.height
+            guard cw > 0, ch > 0 else { return }
+
+            for (r, row) in terminal.emulator.grid.enumerated() {
+                let y = CGFloat(r) * ch
+                for (c, cell) in row.enumerated() {
+                    let x = CGFloat(c) * cw
+                    let rect = CGRect(x: x, y: y, width: cw, height: ch)
+
+                    // Background first. Inverse swaps the pair, which is what makes
+                    // tmux's status bar read as a bar rather than as stray text.
+                    let bg = cell.style.inverse ? cell.style.fg : cell.style.bg
+                    if case .default = bg {
+                        if cell.style.inverse {
+                            context.fill(Path(rect), with: .color(.green))
+                        }
+                    } else {
+                        context.fill(Path(rect), with: .color(resolve(bg, fallback: .green)))
+                    }
+
+                    if cell.ch == " " { continue }
+
+                    let fgSource = cell.style.inverse ? cell.style.bg : cell.style.fg
+                    var fg = resolve(fgSource, fallback: cell.style.inverse
+                                     ? Color(white: 0.06) : Color.green)
+                    if cell.style.faint { fg = fg.opacity(0.6) }
+
+                    var text = Text(String(cell.ch)).font(glyphFont)
+                    if cell.style.bold { text = text.bold() }
+                    if cell.style.italic { text = text.italic() }
+                    if cell.style.underline { text = text.underline() }
+
+                    // Centred in its own cell: a substituted glyph that is too wide
+                    // overhangs symmetrically instead of pushing everything right.
+                    context.draw(text.foregroundColor(fg),
+                                 at: CGPoint(x: rect.midX, y: rect.midY),
+                                 anchor: .center)
+                }
             }
         }
-        .padding(.horizontal, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .clipped()
     }
 
-    private func rowView(_ cells: [TerminalCell]) -> Text {
-        var out = Text("")
-        var runText = ""
-        var runStyle: TerminalStyle? = nil
-
-        func flush() {
-            guard let st = runStyle, !runText.isEmpty else { return }
-            out = out + styled(runText, st)
-            runText = ""
-        }
-
-        for cell in cells {
-            if runStyle == nil || cell.style != runStyle! {
-                flush()
-                runStyle = cell.style
-            }
-            runText.append(cell.ch)
-        }
-        flush()
-        return out
-    }
-
-    private func styled(_ s: String, _ st: TerminalStyle) -> Text {
-        var t = Text(s).font(font)
-        let fg = resolve(st.inverse ? st.bg : st.fg, fallback: Color.green)
-        if st.bold { t = t.bold() }
-        if st.italic { t = t.italic() }
-        if st.underline { t = t.underline() }
-        return t.foregroundColor(st.faint ? fg.opacity(0.6) : fg)
-    }
-
-    /// Background colour is deliberately NOT painted per run. SwiftUI `Text` cannot
-    /// carry a per-run background without attributed-string work that costs more than
-    /// it buys here, and tmux's status bar is the main thing that uses one. Inverse
-    /// video is honoured by swapping the FOREGROUND instead, which keeps the status
-    /// bar legible rather than invisible.
+    /// Background colour is resolved per cell by the Canvas above.
     private func resolve(_ c: TerminalColor, fallback: Color) -> Color {
         switch c {
         case .default:            return fallback
@@ -270,6 +283,9 @@ struct TerminalRoomView: View {
     }
 
     /// Re-run the measurement against the last known view size.
+    ///
+    /// A new face or size changes the cell box, so the grid AND the far side both need
+    /// the new column count — repainting at the old one just redraws the wrong shape.
     private func remeasure() {
         let size = lastScreenSize
         guard size.width > 0 else { return }
@@ -292,6 +308,7 @@ struct TerminalRoomView: View {
         #else
         let cellH = probe.ascender - probe.descender + probe.leading
         #endif
+        cellSize = CGSize(width: cellW, height: cellH)
         guard cellW > 0, cellH > 0 else { return }
         // ⚠️ ROUND DOWN HARD. The padding is 4pt each side, but a character's ADVANCE
         // and its drawn width are not the same thing, and asking for one column more
