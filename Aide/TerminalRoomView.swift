@@ -272,9 +272,14 @@ struct TerminalRoomView: View {
     private var placeholder: String {
         switch terminal.state {
         case .idle:
+            // ⚠️ NAME THE CONTROL, NOT THE CATEGORY. This said "Use the menu to connect",
+            // which was wrong twice over after Connect moved out of the menu: he had to
+            // ask what the slashed bolt was, and the text then sent him to the wrong
+            // control. His correction, 2026-09-13: "it is use (...) to configure
+            // connections use the lightningbolt to connect."
             return store.selected?.isComplete == true
-                ? "Not connected.\n\nUse the menu to connect."
-                : "No machine set up yet.\n\nMenu → Connections."
+                ? "Not connected.\n\nTap the lightning bolt to connect."
+                : "No machine set up yet.\n\nTap (…) to configure connections, then the lightning bolt to connect."
         case .connecting:  return "Connecting…"
         case .live:        return "Connected. Waiting for output…"
         case .failed(let why): return "Failed:\n\n\(why)"

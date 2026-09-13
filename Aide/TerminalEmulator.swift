@@ -99,6 +99,9 @@ final class TerminalEmulator {
     private var state: ParseState = .ground
     private var csiBuffer = ""
     private var oscBuffer = ""
+    /// True when an ESC has been seen inside an OSC and we are waiting to see whether
+    /// the next character is the backslash that makes it a String Terminator.
+    private var oscPendingEscape = false
 
     init(rows: Int = 24, cols: Int = 80) {
         self.rows = rows
@@ -130,7 +133,7 @@ final class TerminalEmulator {
         style = .plain
         scrollTop = 0; scrollBottom = rows - 1
         alternate = false; primaryGrid = nil; primaryCursor = nil
-        state = .ground; csiBuffer = ""; oscBuffer = ""
+        state = .ground; csiBuffer = ""; oscBuffer = ""; oscPendingEscape = false
         revision &+= 1
     }
 
@@ -206,13 +209,45 @@ final class TerminalEmulator {
         }
     }
 
-    /// OSC is a window title or similar, terminated by BEL or ESC \. Nothing here uses
-    /// it, but it MUST be consumed or its text prints as garbage.
+    /// OSC is a window title or similar, terminated by BEL **or by ST — `ESC \`**.
+    ///
+    /// ⛔ THIS IS THE BUG THAT ATE FOUR BUILDS. The first version returned early on ESC
+    /// WITHOUT recording it, so `oscBuffer.hasSuffix(ESC)` could never be true and the ST
+    /// terminator was unreachable. The parser entered OSC on the first window-title
+    /// sequence and never left: every byte after it was swallowed into a string nobody
+    /// read. On his phone that looked like a live connection with a permanently black
+    /// screen — the counter climbing past 50,000 characters while `ink` stayed 0.
+    ///
+    /// Measured, not reasoned: a BEL-terminated OSC left ink 13, an ST-terminated one
+    /// left ink 0. Three fixes had already been shipped on inference before that test
+    /// was written, and none of them was this.
     private func osc(_ ch: Character) {
-        if ch == "\u{07}" { state = .ground; oscBuffer = ""; return }
-        if ch == "\u{1B}" { return }
-        if ch == "\\" && oscBuffer.hasSuffix("\u{1B}") { state = .ground; oscBuffer = ""; return }
+        if ch == "\u{07}" { endOSC(); return }              // BEL
+        if oscPendingEscape {
+            oscPendingEscape = false
+            if ch == "\\" { endOSC(); return }              // ST = ESC backslash
+            // An ESC inside OSC followed by anything else is malformed. Abandon the OSC
+            // and let that character be read as the start of a new escape sequence,
+            // rather than staying wedged — recovering beats being correct here.
+            state = .escape
+            oscBuffer = ""
+            escape(ch)
+            return
+        }
+        if ch == "\u{1B}" { oscPendingEscape = true; return }
         oscBuffer.append(ch)
+
+        // ⚠️ A HARD CEILING, deliberately. No title is 4 KB. If a future stream finds
+        // another way to leave this state unterminated, the parser gives up and returns
+        // to drawing instead of going quiet forever. A wedged terminal is a worse
+        // failure than a line of garbage.
+        if oscBuffer.count > 4_096 { endOSC() }
+    }
+
+    private func endOSC() {
+        state = .ground
+        oscBuffer = ""
+        oscPendingEscape = false
     }
 
     private func dispatchCSI(final: Character, params: String) {
