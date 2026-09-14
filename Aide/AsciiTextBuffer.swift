@@ -227,6 +227,27 @@ final class AsciiTextBuffer {
         case 0x08: cursorCol = max(0, cursorCol - 1)
         case 0x09: cursorCol = min(width - 1, (cursorCol / 8 + 1) * 8)
         case 0x20...0x7E: put(Character(u))
+
+        // ⛔ CONTROL CHARACTERS OCCUPY NO COLUMN. FOUND BY READING THE BYTES.
+        //
+        // Diffing against `tmux capture-pane` showed a space inserted between every
+        // single word — "Allowed by auto mode" arriving as "Allowed  by  auto  mode".
+        // Dumping the raw stream for that row explained it in one look:
+        //
+        //     <ESC>[m [U+000F] by <ESC>[m [U+000F] auto <ESC>[m [U+000F] mode
+        //
+        // U+000F is SHIFT IN, a C0 control that selects a character set. tmux emits one
+        // after every style reset. It is INVISIBLE and takes no space — but it is below
+        // 0x20, so it fell through to the default branch and was drawn as a space.
+        //
+        // ⚠️ THE DEFAULT BRANCH WAS THE REAL FAULT, not any particular character. "Draw
+        // anything unrecognised as a space" is a reasonable-sounding rule that silently
+        // invents columns, and inventing columns is the whole bug class this file keeps
+        // hitting. Controls are now discarded explicitly rather than by accident.
+        case 0x00...0x1F, 0x7F:
+            escapesStripped += 1
+            return
+
         default:
             // Everything above 0x7E — tmux's UTF-8 box drawing and Claude Code's glyphs.
             //
@@ -256,7 +277,11 @@ final class AsciiTextBuffer {
             // the same shape of problem and are handled here too.
             if Self.isZeroWidth(u) {
                 nonAsciiDropped += 1
-                if u.value == 0xFE0F { put(" ") }   // emoji presentation: base becomes 2 wide
+                // ⛔ THE SELECTOR DOES NOT PROMOTE ANYTHING — MEASURED AGAINST TMUX.
+                // The guess was that U+FE0F makes the character before it two columns.
+                // Diffed against `tmux capture-pane`, which is tmux's own rendering of
+                // the same pane, that put a space in front of every ⏺ that tmux does not
+                // have — "Bash(cd" became " Bash (cd". tmux gives these one column.
                 return
             }
             nonAsciiDropped += 1
