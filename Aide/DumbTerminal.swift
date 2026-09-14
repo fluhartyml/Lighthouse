@@ -223,8 +223,34 @@ final class DumbTerminal {
                 } else {
                     prefix = ""
                 }
+                // ⛔ TERM=vt100 — HIS INSTRUCTION, 2026-09-14: "i want tmux to treat our
+                // connection vt100" · "our terminal client is dumber than dumb it cant
+                // display ansi of any kind."
+                //
+                // ⭐ THIS IS THE ONE LEVER THAT WORKS FROM THIS SIDE, and it was MEASURED
+                // before it was written, against a real tmux client driven over a PTY:
+                //
+                //     TERM=xterm-256color   1506 bytes   12 colour sequences
+                //     TERM=vt100            1084 bytes    0 colour sequences
+                //
+                // tmux keeps its own screen and re-renders it for EVERY attached client
+                // using that client's terminfo. Declare a terminal with no colour and it
+                // simply does not send any — even while the program inside the session is
+                // still emitting it, and even while his Mac client sees full colour.
+                // ⭐ 28% fewer bytes on the wire, which is the phone's gain too.
+                //
+                // ⚠️ IT IS NOT A SERVER CHANGE. TERM is an environment variable on the
+                // client process this command starts. Nothing is set, no option is
+                // written, and the session is left exactly as it was found — the same
+                // reasoning that allows typing `tmux attach` at all.
+                //
+                // ⛔ WHAT IT DOES NOT FIX, measured in the same run: the UTF-8 box
+                // characters tmux draws pane borders with — 480 non-ASCII bytes, present
+                // in EVERY configuration tried, including LANG=C. The server decided
+                // UTF-8 when it started and an attaching client cannot talk it out of it.
+                // Those have to be mapped to ASCII in the emulator instead.
                 try await outbound.write(ByteBuffer(string:
-                    "\(prefix)tmux attach -t \(target)\r"))
+                    "\(prefix)TERM=vt100 tmux attach -t \(target)\r"))
 
                 for try await chunk in inbound {
                     let text: String
