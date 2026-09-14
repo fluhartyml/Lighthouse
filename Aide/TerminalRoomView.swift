@@ -260,7 +260,11 @@ struct TerminalRoomView: View {
                     // `grid` and TerminalEmulator are left in place, unrouted, the way
                     // TerminalView was — they are the record of how this worked.
                     ScrollView {
-                        Text(terminal.ascii.text)
+                        // ⛔ WRAPPED HERE, NOT BY SwiftUI. The phone's own column count is
+                        // the only place that knows how wide the screen actually is, and a
+                        // hanging indent needs that number. His ask: "lets fix the
+                        // wrapping."
+                        Text(terminal.ascii.wrapped(to: phoneColumns(for: geo.size)))
                             .font(font)
                             .foregroundStyle(Color.green)
                             .textSelection(.enabled)
@@ -410,6 +414,13 @@ struct TerminalRoomView: View {
     /// Mac and Lighthouse builds for it — SUPPORTED_PLATFORMS lists macosx. Writing this
     /// with UIFont alone compiles cleanly for the phone and breaks the Mac build, which
     /// is the `#if os(iOS)` trap this project has already paid for repeatedly.
+    /// How many characters of the current font actually fit across the phone.
+    private func phoneColumns(for size: CGSize) -> Int {
+        let w = cellSize.width > 0 ? cellSize.width : 8
+        let usable = max(size.width - 16, 40)
+        return max(Int(usable / w), 12)
+    }
+
     private func resize(for size: CGSize) {
         lastScreenSize = size
         let face = TerminalFont(rawValue: fontName) ?? .systemMono

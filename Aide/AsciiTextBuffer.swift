@@ -101,6 +101,69 @@ final class AsciiTextBuffer {
         return "thinking. . . \(seconds)s"
     }
 
+    // MARK: - Wrapping for a narrow screen
+
+    /// ⛔ 85 COLUMNS FOLDED ONTO ABOUT 37, AND THE FOLD IS THE PROBLEM.
+    ///
+    /// The far side is always told 85x20 — his instruction — so every row arrives 85
+    /// wide. Handing that to SwiftUI and letting it wrap produced the ragged result he
+    /// asked to fix: a row's own leading indent appears once, at the top, and every
+    /// continuation line starts hard against the left margin, so a single sentence reads
+    /// as three unrelated fragments.
+    ///
+    ///     scrolls at
+    ///       all  it repaints numbered rows,
+    ///     13,022 times in a minute. There was
+    ///     nothing to
+    ///       catch.
+    ///
+    /// ⭐ THE FIX IS A HANGING INDENT. A wrapped line continues under where its row
+    /// started, so the indent means "this is still that line" instead of being noise.
+    /// Words are broken only when a single word is longer than the screen.
+    ///
+    /// ⚠️ THE LEADING INDENT IS KEPT, NOT STRIPPED. It is load-bearing: Claude Code
+    /// indents its own output, and code blocks are indentation. Flattening it would make
+    /// the text tidier and wrong.
+    func wrapped(to columns: Int) -> String {
+        let width = max(columns, 12)
+        var out: [String] = []
+        for row in text.split(separator: "\n", omittingEmptySubsequences: false) {
+            let line = String(row)
+            if line.count <= width { out.append(line); continue }
+
+            let indentCount = line.prefix { $0 == " " }.count
+            // A hanging indent that ate half the screen would be worse than none.
+            let hang = String(repeating: " ", count: min(indentCount, max(width / 3, 0)))
+            var current = ""
+            var first = true
+
+            for word in line.split(separator: " ", omittingEmptySubsequences: false) {
+                let w = String(word)
+                let prefix = first ? String(repeating: " ", count: indentCount) : hang
+                if current.isEmpty { current = prefix + w }
+                else if current.count + 1 + w.count <= width { current += " " + w }
+                else {
+                    out.append(current)
+                    first = false
+                    // A word longer than the screen is cut rather than pushed off it.
+                    var rest = w
+                    while hang.count + rest.count > width {
+                        let take = width - hang.count
+                        out.append(hang + String(rest.prefix(take)))
+                        rest = String(rest.dropFirst(take))
+                    }
+                    current = hang + rest
+                }
+            }
+            if !current.isEmpty { out.append(current) }
+        }
+        // ⚠️ SPLITTING ON SPACES WITH EMPTY RUNS KEPT re-creates tmux's column padding as
+        // trailing blanks. Harmless to look at, but it makes every line the full width
+        // for selection and copying, so it goes.
+        return out.map { String($0.reversed().drop { $0 == " " }.reversed()) }
+                  .joined(separator: "\n")
+    }
+
     // MARK: - The parser
 
     private enum Mode { case text, escape, csi, osc, oscEscape, charset }
