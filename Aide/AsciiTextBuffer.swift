@@ -152,6 +152,10 @@ final class AsciiTextBuffer {
         var scrolling: String
         var pinned: String
         var session: String?
+        /// The far side's thinking row, hoisted beside the title — "maybe next to
+        /// sprouting," his words. It stays in the transcript too; this is the copy the
+        /// header shows so he can see it without scrolling.
+        var thinking: String?
     }
 
     /// The tmux session the far side is showing, read off its status row.
@@ -163,6 +167,15 @@ final class AsciiTextBuffer {
     var sessionTitle: String? {
         guard let row = lines().last(where: { Self.isTmuxStatus($0) }) else { return nil }
         return Self.sessionName(in: row)
+    }
+
+    /// What the far side is doing right now, if it is doing anything — the spinner row
+    /// already reduced to his wording.
+    ///
+    /// ⚠️ IT IS READ OFF THE SCREEN, NOT TIMED HERE. The far side owns the clock; this
+    /// only reports the row it is drawing.
+    var thinkingState: String? {
+        lines().last { $0.hasPrefix("thinking. . .") }
     }
 
     func screen(to columns: Int) -> Screen {
@@ -181,18 +194,32 @@ final class AsciiTextBuffer {
         // 2. The last pair of rules is the prompt box.
         let ruleRows = rowsOut.indices.filter { Self.rule(rowsOut[$0], to: columns) != nil }
         guard ruleRows.count >= 2 else {
-            return Screen(scrolling: wrap(rowsOut, to: columns), pinned: "", session: session)
+            return Screen(scrolling: wrap(rowsOut, to: columns), pinned: "",
+                          session: session, thinking: thinkingState)
         }
         let boxTop = ruleRows[ruleRows.count - 2]
+        let boxBottom = ruleRows[ruleRows.count - 1]
 
         var above = Array(rowsOut[rowsOut.startIndex..<boxTop])
         while let last = above.last, last.trimmingCharacters(in: .whitespaces).isEmpty {
             above.removeLast()
         }
-        let below = Array(rowsOut[boxTop...])
+
+        // ⛔ THE BOX IS CLOSED BY THE SCREEN'S EDGE, NOT BY A SECOND RULE.
+        //
+        // His instruction, 2026-09-14: "the bottom ansi line ant the auto mode on should
+        // be cut because they steal real estate that can be better used."
+        //
+        // On the Mac those two rows cost nothing — there is screen to spare. On a phone
+        // they are two of about twenty visible lines, spent saying where the box ends
+        // when the bottom of the screen already says it, and repeating a mode he set
+        // himself. What they were costing was TRANSCRIPT, which is the thing he is
+        // actually reading.
+        let below = Array(rowsOut[boxTop..<boxBottom])
         return Screen(scrolling: wrap(above, to: columns),
                       pinned: wrap(below, to: columns),
-                      session: session)
+                      session: session,
+                      thinking: thinkingState)
     }
 
     /// tmux's status row: a window list like `1:zsh*` and a clock at the right-hand end.

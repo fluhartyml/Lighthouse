@@ -273,6 +273,35 @@ struct TerminalRoomView: View {
                     // is exactly the view it was before — one scrolling column.
                     let screen = terminal.ascii.screen(to: phoneColumns(for: geo.size))
                     VStack(spacing: 0) {
+                        // ⛔ THE SESSION NAME IS THE TITLE, AT THE TOP, WHERE A TITLE GOES.
+                        //
+                        // His instruction, 2026-09-14: "the mb claude should be the top
+                        // title on the iPhone" · "maybe next to sprouting."
+                        //
+                        // It costs ONE line and replaces THREE: tmux's status row used to
+                        // sit in the transcript saying the same thing plus a clock the
+                        // phone already shows. The thinking state rides beside it because
+                        // that is the other thing he looks for, and the two together are
+                        // "where am I, and is it working."
+                        if screen.session != nil || screen.thinking != nil {
+                            HStack(spacing: 6) {
+                                if let session = screen.session {
+                                    Text(session)
+                                        .foregroundStyle(Color.green)
+                                }
+                                if let thinking = screen.thinking {
+                                    Text(thinking)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .font(font)
+                            .lineLimit(1)
+                            .padding(.horizontal, 6)
+                            .padding(.top, 4)
+                            .padding(.bottom, 2)
+                        }
+
                         ScrollView {
                             // ⛔ WRAPPED HERE, NOT BY SwiftUI. The phone's own column count
                             // is the only place that knows how wide the screen actually is,
@@ -691,9 +720,9 @@ struct TerminalRoomView: View {
         // attached to." The connection profile knows the host; only tmux knows which
         // SESSION on it, and with several sessions on one machine that is the half that
         // tells him where he is actually typing.
-        var parts: [String] = []
-        if let session = terminal.ascii.sessionTitle { parts.append(session) }
-        parts += ["in \(terminal.charsReceived)",
+        // ⚠️ The session name is NOT repeated here — it is the title at the top of the
+        // screen now, and saying it twice on a phone is a line he cannot spare.
+        var parts: [String] = ["in \(terminal.charsReceived)",
                      "\(terminal.emulator.cols)x\(terminal.emulator.rows)",
                      "ink \(terminal.emulator.nonBlankCells)",
                      "oob \(terminal.emulator.outOfRangeMoves)",

@@ -129,7 +129,10 @@ struct AsciiTextBufferTests {
         let screen = buf.screen(to: 37)
         // What he typed sits in the pinned part, with a rule above and below it.
         #expect(screen.pinned.contains("those ansi lines can be used"))
-        #expect(screen.pinned.contains("auto mode on"))
+        // The closing rule and the mode footer are cut — two of about twenty lines on a
+        // phone, spent saying what the bottom of the screen already says.
+        #expect(!screen.pinned.contains("auto mode on"))
+        #expect(screen.pinned.components(separatedBy: "\n").filter { $0.contains("\u{2500}") }.count == 1)
         // The transcript keeps the output and does NOT keep the box.
         #expect(screen.scrolling.contains("Bash(cd /private/tmp)"))
         #expect(!screen.scrolling.contains("those ansi lines can be used"))
