@@ -62,9 +62,9 @@ struct ConnectionsListView: View {
                 .onDelete { offsets in
                     for i in offsets { store.delete(store.profiles[i]) }
                 }
-            } footer: {
-                Text("Tap a card to make it the machine the lightning bolt connects to. "
-                     + "Long press to edit it, swipe to delete it. "
+            } header: {
+                InfoSectionHeader("Machines", info: "Tap a card to make it the machine the lightning bolt connects to. "
+                     + "Long press to edit it, swipe to delete it. Copy duplicates a machine without changing which one is active. "
                      + "Passwords are kept per machine in this device's Keychain, "
                      + "so deleting a connection does not throw its password away.")
             }

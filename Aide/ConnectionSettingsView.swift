@@ -40,9 +40,7 @@ struct ConnectionSettingsView: View {
                             .plainEntry(.number)
                     }
                 } header: {
-                    Text("The Mac")
-                } footer: {
-                    Text("A name on your network, a Tailscale address, or an IP — SSH treats them the same, so nothing changes when you leave the house.")
+                    InfoSectionHeader("The Mac", info: "A name on your network, a Tailscale address, or an IP — SSH treats them the same, so nothing changes when you leave the house.")
                 }
 
                 Section {
@@ -62,9 +60,7 @@ struct ConnectionSettingsView: View {
                             .textContentType(.password)
                     }
                 } header: {
-                    Text("Sign in")
-                } footer: {
-                    Text("Tap the password field to fill it from Passwords. It is kept in this device's Keychain — never in iCloud, never in a backup. Turn on Remote Login on the Mac, in System Settings → General → Sharing.")
+                    InfoSectionHeader("Sign in", info: "Tap the password field to fill it from Passwords. It is kept in this device's Keychain — never in iCloud, never in a backup. Turn on Remote Login on the Mac, in System Settings → General → Sharing.")
                 }
 
                 Section {
@@ -74,9 +70,7 @@ struct ConnectionSettingsView: View {
                             .plainEntry()
                     }
                 } header: {
-                    Text("Starting folder")
-                } footer: {
-                    Text("Where commands begin. Leave it empty for your home folder. Changing folder with cd works from there, and is remembered between commands.")
+                    InfoSectionHeader("Starting folder", info: "Where commands begin. Leave it empty for your home folder. Changing folder with cd works from there, and is remembered between commands.")
                 }
 
                 Section("Mode") {
@@ -102,13 +96,15 @@ struct ConnectionSettingsView: View {
                         Toggle("Stamp messages", isOn: $profile.stampMessages)
                         Toggle("Claim window size", isOn: $profile.claimWindowSize)
                     } header: {
-                    Text("Advanced")
-                } footer: {
                         // The "Spoken text" field lived here until 2026-09-13. Removed
                         // at his word — "i dont want the spoken text out.txt dumber
                         // terminal only." The voice channel is Shell Citadel's job; this
                         // room is a terminal and nothing else.
-                        Text("Claiming the window size makes tmux follow this phone instead of the smallest attached screen — which shrinks the Mac window you are sitting at. Stamping prefixes what you send with the time, “LH”, and this build number — so a bug reported from the phone already names the build that produced it. Run `tmux ls` on the Mac to see session names. They were renamed on 2026-09-13 — the MacBook is “MB Claude” and the Mac mini is “LabA Claude”, because two machines both answering to “claude” meant an attach could not tell you which one you had reached.")
+                        //
+                        // ⛔ THIS IS THE PARAGRAPH HE NAMED: "the long text needs to be
+                        // hidden in an (i)". It ran longer than the section it explained,
+                        // so the two toggles were pushed off screen by their own footnote.
+                        InfoSectionHeader("Advanced", info: "Claiming the window size makes tmux follow this phone instead of the smallest attached screen — which shrinks the Mac window you are sitting at. Stamping prefixes what you send with the time, “LH”, and this build number — so a bug reported from the phone already names the build that produced it. Run `tmux ls` on the Mac to see session names. They were renamed on 2026-09-13 — the MacBook is “MB Claude” and the Mac mini is “LabA Claude”, because two machines both answering to “claude” meant an attach could not tell you which one you had reached.")
                     }
                 }
             }
