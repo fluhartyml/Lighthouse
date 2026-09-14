@@ -63,6 +63,23 @@ struct TerminalRoomView: View {
     /// Font, kept per device rather than per connection — it is about his eyes, not
     /// about which machine he reached. His ask, 2026-09-13: "i also want to change the
     /// font and font sizes with a slider or number input like with SC."
+    // ⛔ THE CONTROL GLYPHS ARE DOUBLE SIZE — HIS INSTRUCTION, 2026-09-14:
+    // "can you make the glyphs 2 times as big?" — asked while looking at portrait, and
+    // it is the answer to his opening complaint that morning: "the glyps on the portrait
+    // are too small for fingrs."
+    //
+    // ⚠️ FINGERS, NOT EYES. These are not the terminal's text — that has its own ladder
+    // (16/18/20/24) which he set himself and capped at 24 as "the largest you can offer",
+    // so "twice as big" cannot mean the grid font. These are the things he TAPS: the
+    // bolt, the keyboard, the (…) and the teletype. A tap target is sized by the thumb
+    // that has to hit it, not by the room left over.
+    //
+    // Portrait was 19, landscape 24 — and the landscape strip had to widen with it, or a
+    // 48pt glyph simply clips inside a 62pt column.
+    private static let stripGlyph: CGFloat = 38          // was 19
+    private static let stripGlyphLandscape: CGFloat = 48 // was 24
+    private static let landscapeStripWidth: CGFloat = 96 // was 62
+
     @AppStorage("terminalFontSize") private var fontSize: Double = 11
     @AppStorage("terminalFontName") private var fontName: String = TerminalFont.systemMono.rawValue
 
@@ -583,7 +600,7 @@ struct TerminalRoomView: View {
             // ⚠️ THE CONTROLS DO NOT WEAR THE DIAGNOSTIC'S FONT. They shared the strip's
             // 11pt monospace, which is right for numbers and far too small for a thing you
             // tap. His words, 2026-09-13: "its so itsy tinnny wheny."
-            .font(.system(size: 19))
+            .font(.system(size: Self.stripGlyph))
             .fixedSize()
             .layoutPriority(1)
             .disabled(terminal.state == .connecting)
@@ -604,7 +621,7 @@ struct TerminalRoomView: View {
                 Image(systemName: draftFocused ? "keyboard.chevron.compact.down" : "keyboard")
             }
             .buttonStyle(.plain)
-            .font(.system(size: 19))
+            .font(.system(size: Self.stripGlyph))
             .fixedSize()
             .layoutPriority(1)
 
@@ -612,7 +629,7 @@ struct TerminalRoomView: View {
                 Image(systemName: "ellipsis.circle")
             }
             .buttonStyle(.plain)
-            .font(.system(size: 19))
+            .font(.system(size: Self.stripGlyph))
             .fixedSize()
             .layoutPriority(1)
 
@@ -632,7 +649,7 @@ struct TerminalRoomView: View {
                 Image(systemName: "teletype")
             }
             .buttonStyle(.plain)
-            .font(.system(size: 19))
+            .font(.system(size: Self.stripGlyph))
             .fixedSize()
             .layoutPriority(1)
         }
@@ -701,10 +718,10 @@ struct TerminalRoomView: View {
             .layoutPriority(1)
             .disabled(terminal.state == .connecting)
         }
-        .font(.system(size: 24))
+        .font(.system(size: Self.stripGlyphLandscape))
         .padding(.vertical, 10)
         .padding(.horizontal, 6)
-        .frame(width: 62)
+        .frame(width: Self.landscapeStripWidth)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Color(white: 0.12))
     }
