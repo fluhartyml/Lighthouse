@@ -229,10 +229,51 @@ final class AsciiTextBuffer {
         case 0x20...0x7E: put(Character(u))
         default:
             // Everything above 0x7E — tmux's UTF-8 box drawing and Claude Code's glyphs.
-            // ⚠️ IT STILL OCCUPIES A COLUMN. Dropping it without advancing would pull the
-            // rest of the line left and misalign every column after it.
+            //
+            // ⛔ IT OCCUPIES ITS REAL WIDTH, NOT ONE COLUMN, AND THAT WAS THE BUG.
+            //
+            // He saw it on the phone as "45 okens)" with the t missing and the spinner
+            // written into the middle of a file path. The cause is column DRIFT: an emoji
+            // is two columns wide on a terminal, tmux advances its cursor by two, and this
+            // advanced by one. Every wide glyph on a row shifted everything after it one
+            // place left, so tmux's next partial repaint — which addresses columns by
+            // number — landed in the wrong cells.
+            //
+            // ⚠️ AND IT IS INVISIBLE UNTIL SOMETHING ELSE IS WRITTEN. The row looks fine
+            // when first drawn. It only breaks when tmux comes back and updates part of
+            // it, which is why it read as random corruption rather than an off-by-one.
             nonAsciiDropped += 1
             put(" ")
+            if Self.isWide(u) { put(" ") }
+        }
+    }
+
+    /// Does this character take two columns on a terminal?
+    ///
+    /// The real answer is `wcwidth`, which is a large table. This is the part of it that
+    /// matters here: CJK, and the emoji and symbol blocks Claude Code's interface draws
+    /// with. ⚠️ Deliberately NOT everything above 0x7E — accented Latin, arrows and box
+    /// drawing are ONE column, and widening those would drift the line the other way.
+    private static func isWide(_ u: Unicode.Scalar) -> Bool {
+        switch u.value {
+        case 0x1100...0x115F,      // Hangul Jamo
+             0x2E80...0x303E,      // CJK radicals, Kangxi
+             0x3041...0x33FF,      // Hiragana, Katakana, CJK compatibility
+             0x3400...0x4DBF,      // CJK extension A
+             0x4E00...0x9FFF,      // CJK unified
+             0xA000...0xA4CF,      // Yi
+             0xAC00...0xD7A3,      // Hangul syllables
+             0xF900...0xFAFF,      // CJK compatibility ideographs
+             0xFE30...0xFE6F,      // CJK compatibility forms
+             0xFF00...0xFF60,      // Fullwidth forms
+             0xFFE0...0xFFE6,
+             0x1F300...0x1F64F,    // emoji: symbols and pictographs, emoticons
+             0x1F680...0x1F6FF,    // transport and map
+             0x1F900...0x1F9FF,    // supplemental symbols
+             0x1FA70...0x1FAFF:
+            return true
+        default:
+            return false
         }
     }
 
