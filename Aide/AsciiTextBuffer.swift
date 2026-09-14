@@ -242,9 +242,47 @@ final class AsciiTextBuffer {
             // ⚠️ AND IT IS INVISIBLE UNTIL SOMETHING ELSE IS WRITTEN. The row looks fine
             // when first drawn. It only breaks when tmux comes back and updates part of
             // it, which is why it read as random corruption rather than an off-by-one.
+            // ⛔ ZERO-WIDTH FIRST, AND THIS IS THE ONE THAT BROKE THE SPINNER LINE.
+            //
+            // The spinner glyph is followed by U+FE0F, a VARIATION SELECTOR — an
+            // invisible character that tells the font "draw the previous one as emoji".
+            // It occupies NO column. Giving it one started the whole status line a place
+            // early, and it wrote over the file path underneath: "FForming r 7ent/7", and
+            // a path reading "393c2-9d7e" where it should read "7ea303c2-9d7e".
+            //
+            // ⚠️ AND IT ALSO PROMOTES WHAT CAME BEFORE IT. A dingbat like the spinner's
+            // is ONE column bare and TWO with the selector, so the selector is where the
+            // second column is decided. Combining accents and the zero-width joiner are
+            // the same shape of problem and are handled here too.
+            if Self.isZeroWidth(u) {
+                nonAsciiDropped += 1
+                if u.value == 0xFE0F { put(" ") }   // emoji presentation: base becomes 2 wide
+                return
+            }
             nonAsciiDropped += 1
             put(" ")
             if Self.isWide(u) { put(" ") }
+        }
+    }
+
+    /// Characters that occupy NO column at all.
+    ///
+    /// ⚠️ Rendering these as a space is the bug this exists to prevent — each one would
+    /// push the rest of the row along by a place that tmux never counted.
+    private static func isZeroWidth(_ u: Unicode.Scalar) -> Bool {
+        switch u.value {
+        case 0x0300...0x036F,      // combining diacritics
+             0x200B...0x200F,      // zero-width space / joiner / direction marks
+             0x2028...0x202E,      // line/paragraph separators, bidi overrides
+             0x2060...0x206F,      // word joiner, invisible operators
+             0xFE00...0xFE0F,      // variation selectors — the spinner's tail
+             0xFEFF,               // byte-order mark
+             0x1AB0...0x1AFF,      // combining extended
+             0x20D0...0x20FF,      // combining for symbols
+             0xE0100...0xE01EF:    // variation selectors supplement
+            return true
+        default:
+            return false
         }
     }
 
