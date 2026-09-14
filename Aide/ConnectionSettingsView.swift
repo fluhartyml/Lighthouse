@@ -40,7 +40,7 @@ struct ConnectionSettingsView: View {
                             .plainEntry(.number)
                     }
                 } header: {
-                    InfoSectionHeader("The Mac", info: "A name on your network, a Tailscale address, or an IP — SSH treats them the same, so nothing changes when you leave the house.")
+                    InfoSectionHeader("The Mac", info: "Use a network name, a Tailscale address, or an IP. SSH treats all three the same. The same setting works away from home.")
                 }
 
                 Section {
@@ -60,7 +60,7 @@ struct ConnectionSettingsView: View {
                             .textContentType(.password)
                     }
                 } header: {
-                    InfoSectionHeader("Sign in", info: "Tap the password field to fill it from Passwords. It is kept in this device's Keychain — never in iCloud, never in a backup. Turn on Remote Login on the Mac, in System Settings → General → Sharing.")
+                    InfoSectionHeader("Sign in", info: "Tap the password field to fill it from Passwords. The password stays in this device's Keychain. It is never in iCloud and never in a backup.\n\nThe Mac needs Remote Login turned on, in System Settings, General, Sharing.")
                 }
 
                 Section {
@@ -70,7 +70,7 @@ struct ConnectionSettingsView: View {
                             .plainEntry()
                     }
                 } header: {
-                    InfoSectionHeader("Starting folder", info: "Where commands begin. Leave it empty for your home folder. Changing folder with cd works from there, and is remembered between commands.")
+                    InfoSectionHeader("Starting folder", info: "Where commands begin. Leave it empty to start in your home folder.\n\ncd works from there. The app remembers the folder between commands.")
                 }
 
                 Section("Mode") {
@@ -104,7 +104,7 @@ struct ConnectionSettingsView: View {
                         // ⛔ THIS IS THE PARAGRAPH HE NAMED: "the long text needs to be
                         // hidden in an (i)". It ran longer than the section it explained,
                         // so the two toggles were pushed off screen by their own footnote.
-                        InfoSectionHeader("Advanced", info: "Claiming the window size makes tmux follow this phone instead of the smallest attached screen — which shrinks the Mac window you are sitting at. Stamping prefixes what you send with the time, “LH”, and this build number — so a bug reported from the phone already names the build that produced it. Run `tmux ls` on the Mac to see session names. They were renamed on 2026-09-13 — the MacBook is “MB Claude” and the Mac mini is “LabA Claude”, because two machines both answering to “claude” meant an attach could not tell you which one you had reached.")
+                        InfoSectionHeader("Advanced", info: "Claim window size makes tmux match this phone. That shrinks the Mac window you are using.\n\nStamp messages adds the time, LH, and the build number to what you send.\n\nSession is the tmux name. Run tmux ls on the Mac to list them. The MacBook is MB Claude. The Mac mini is LabA Claude.")
                     }
                 }
             }

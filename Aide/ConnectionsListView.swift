@@ -63,10 +63,9 @@ struct ConnectionsListView: View {
                     for i in offsets { store.delete(store.profiles[i]) }
                 }
             } header: {
-                InfoSectionHeader("Machines", info: "Tap a card to make it the machine the lightning bolt connects to. "
-                     + "Long press to edit it, swipe to delete it. Copy duplicates a machine without changing which one is active. "
-                     + "Passwords are kept per machine in this device's Keychain, "
-                     + "so deleting a connection does not throw its password away.")
+                InfoSectionHeader("Machines", info: "Tap a card to pick the machine the lightning bolt connects to.\n\n"
+                     + "Long press to edit. Swipe to delete. Copy duplicates a machine and does not change which one is active.\n\n"
+                     + "Each machine keeps its password in this device's Keychain. Deleting a machine keeps the password.")
             }
 
             Section {

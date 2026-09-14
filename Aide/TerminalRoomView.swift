@@ -963,9 +963,8 @@ struct TerminalAppearanceView: View {
                 .pickerStyle(.inline)
                 .labelsHidden()
             } header: {
-                InfoSectionHeader("Size", info: "Each size shows the terminal it produces — columns by rows. "
-                     + "Eighty columns is a full-width terminal; below about thirty, "
-                     + "long lines are cut off rather than wrapped.")
+                InfoSectionHeader("Size", info: "Each size shows the grid it makes, columns by rows.\n\n"
+                     + "Eighty columns is a full width terminal. Below thirty, long lines are cut off instead of wrapped.")
             }
 
             Section("Preview") {

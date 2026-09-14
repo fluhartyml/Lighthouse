@@ -49,7 +49,10 @@ struct InfoButton: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(16)
             }
-            .frame(idealWidth: 320, idealHeight: 260)
+            // ⛔ NO FIXED HEIGHT. It was 260 and the Advanced text ran past it, cutting
+            // off mid-sentence at "so a bug" with nothing on screen saying it scrolled.
+            // A popover that silently hides its own ending is worse than a long one.
+            .frame(idealWidth: 320)
             .presentationCompactAdaptation(.popover)
         }
     }
