@@ -89,7 +89,7 @@ struct ConnectionSettingsView: View {
                 if profile.mode == .attach {
                     Section {
                         LabeledContent("Session") {
-                            TextField("MB Claude", text: $profile.tmuxSession)
+                            TextField("session name", text: $profile.tmuxSession)
                                 .multilineTextAlignment(.trailing)
                                 .plainEntry()
                         }
@@ -104,7 +104,7 @@ struct ConnectionSettingsView: View {
                         // ⛔ THIS IS THE PARAGRAPH HE NAMED: "the long text needs to be
                         // hidden in an (i)". It ran longer than the section it explained,
                         // so the two toggles were pushed off screen by their own footnote.
-                        InfoSectionHeader("Advanced", info: "Claim window size makes tmux match this phone. That shrinks the Mac window you are using.\n\nStamp messages adds the time, LH, and the build number to what you send.\n\nSession is the tmux name. Run tmux ls on the Mac to list them. The MacBook is MB Claude. The Mac mini is LabA Claude.")
+                        InfoSectionHeader("Advanced", info: "Claim window size makes tmux match this phone. That shrinks the Mac window you are using.\n\nStamp messages adds the time, LH, and the build number to what you send.\n\nSession is the tmux name. Run tmux ls on the Mac to list your sessions.")
                     }
                 }
             }

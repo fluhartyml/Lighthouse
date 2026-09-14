@@ -51,13 +51,17 @@ struct SSHDestination: Sendable, Equatable {
     var host: String
     var port: Int = 22
     var username: String
-    /// The tmux session name the Mac launcher creates.
+    /// The tmux session name to attach to. `tmux ls` on the Mac lists them.
     ///
-    /// ⚠️ It was "claude" on both machines until 2026-09-13, when they were renamed to
-    /// **"MB Claude"** and **"LabA Claude"** — two sessions with one name meant an
-    /// attach could not tell you which machine you had reached. A saved profile still
-    /// says "claude" and will find nothing; it has to be changed in settings.
-    var tmuxSession: String = "MB Claude"
+    /// ⛔ NO DEFAULT SESSION NAME, AND NO PERSONAL NAMES ANYWHERE IN THIS APP.
+    /// His ruling, 2026-09-14: the assistant's name must not appear in the app "because
+    /// even though this app will never be published ... it doesnt contaminate the app we
+    /// branch off from the lighthouse (Shell Citadel)". Lighthouse is the SOURCE that the
+    /// shipping app is cut from, so a name hardcoded here is a name that ships.
+    ///
+    /// ⚠️ EMPTY IS ALSO THE SAFER DEFAULT. A guessed session name attaches to nothing and
+    /// reports no error worth reading; a blank one is visibly incomplete and gets typed.
+    var tmuxSession: String = ""
 }
 
 enum ConnectionMode: String, Codable, CaseIterable, Sendable {
@@ -116,7 +120,9 @@ struct ConnectionProfile: Codable, Equatable, Sendable, Identifiable {
     // MARK: Advanced — attach mode only
 
     /// The tmux session to type into. `tmux ls` on the Mac lists these.
-    var tmuxSession: String = "claude"
+    ///
+    /// ⛔ Blank by default — see SSHDestination.tmuxSession. No personal names in the app.
+    var tmuxSession: String = ""
 
     /// Prefix each sent message with the time, the app tag and the build number.
     ///
@@ -175,7 +181,9 @@ struct ConnectionProfile: Codable, Equatable, Sendable, Identifiable {
         username = try c.decodeIfPresent(String.self, forKey: .username) ?? ""
         mode = try c.decodeIfPresent(ConnectionMode.self, forKey: .mode) ?? .direct
         startingDirectory = try c.decodeIfPresent(String.self, forKey: .startingDirectory) ?? ""
-        tmuxSession = try c.decodeIfPresent(String.self, forKey: .tmuxSession) ?? "claude"
+        // A profile saved before this key existed gets a BLANK session rather than a
+        // guessed one. Blank is visibly incomplete; a wrong guess attaches to nothing.
+        tmuxSession = try c.decodeIfPresent(String.self, forKey: .tmuxSession) ?? ""
         stampMessages = try c.decodeIfPresent(Bool.self, forKey: .stampMessages) ?? false
         claimWindowSize = try c.decodeIfPresent(Bool.self, forKey: .claimWindowSize) ?? false
     }
