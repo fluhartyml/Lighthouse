@@ -75,6 +75,9 @@ struct TerminalRoomView: View {
     //
     // Portrait was 19, landscape 24 — and the landscape strip had to widen with it, or a
     // 48pt glyph simply clips inside a 62pt column.
+    /// The status block reads rather than gets tapped for its size, so it is smaller
+    /// than the glyphs — "a smaller font", his words — and carries two lines at it.
+    private static let stripStatus: CGFloat = 24
     private static let stripGlyph: CGFloat = 38          // was 19
     private static let stripGlyphLandscape: CGFloat = 48 // was 24
     private static let landscapeStripWidth: CGFloat = 96 // was 62
@@ -273,35 +276,6 @@ struct TerminalRoomView: View {
                     // is exactly the view it was before — one scrolling column.
                     let screen = terminal.ascii.screen(to: phoneColumns(for: geo.size))
                     VStack(spacing: 0) {
-                        // ⛔ THE SESSION NAME IS THE TITLE, AT THE TOP, WHERE A TITLE GOES.
-                        //
-                        // His instruction, 2026-09-14: "the mb claude should be the top
-                        // title on the iPhone" · "maybe next to sprouting."
-                        //
-                        // It costs ONE line and replaces THREE: tmux's status row used to
-                        // sit in the transcript saying the same thing plus a clock the
-                        // phone already shows. The thinking state rides beside it because
-                        // that is the other thing he looks for, and the two together are
-                        // "where am I, and is it working."
-                        if screen.session != nil || screen.thinking != nil {
-                            HStack(spacing: 6) {
-                                if let session = screen.session {
-                                    Text(session)
-                                        .foregroundStyle(Color.green)
-                                }
-                                if let thinking = screen.thinking {
-                                    Text(thinking)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer(minLength: 0)
-                            }
-                            .font(font)
-                            .lineLimit(1)
-                            .padding(.horizontal, 6)
-                            .padding(.top, 4)
-                            .padding(.bottom, 2)
-                        }
-
                         ScrollView {
                             // ⛔ WRAPPED HERE, NOT BY SwiftUI. The phone's own column count
                             // is the only place that knows how wide the screen actually is,
@@ -580,15 +554,30 @@ struct TerminalRoomView: View {
             //
             // A control that can be squeezed out of existence by a diagnostic is the wrong
             // way round: the diagnostic is the thing that may be cut.
+            // ⛔ TWO LINES, THE SAME SIZE, AND SMALLER THAN THEY WERE.
+            //
+            // His instruction, 2026-09-14: "mb claude is too small next to live ... live
+            // should say connected a smaller font and mb claude should be next line same
+            // font as connected."
+            //
+            // The session name was riding in the instruments, at 10pt, beside a 38pt
+            // label — so the one word that says WHICH MACHINE he is typing into was the
+            // smallest thing on the row. Stacked underneath at the same size, the pair
+            // reads as one answer: connected, and to what.
             Button(action: toggleConnection) {
-                Label(statusLabel, systemImage: statusSymbol)
-                    .labelStyle(.titleAndIcon)
+                VStack(alignment: .leading, spacing: 0) {
+                    Label(statusLabel, systemImage: statusSymbol)
+                        .labelStyle(.titleAndIcon)
+                    if let session = terminal.ascii.sessionTitle {
+                        Text(session)
+                    }
+                }
             }
             .buttonStyle(.plain)
             // ⚠️ THE CONTROLS DO NOT WEAR THE DIAGNOSTIC'S FONT. They shared the strip's
             // 11pt monospace, which is right for numbers and far too small for a thing you
             // tap. His words, 2026-09-13: "its so itsy tinnny wheny."
-            .font(.system(size: Self.stripGlyph))
+            .font(.system(size: Self.stripStatus))
             .fixedSize()
             .layoutPriority(1)
             .disabled(terminal.state == .connecting)
@@ -783,8 +772,15 @@ struct TerminalRoomView: View {
         switch terminal.state {
         case .idle:       return "Connect"
         case .connecting: return "Connecting"
-        case .live:       return "Live"
-        case .failed:     return "Failed"
+        // ⛔ "Connected" AND "Disconnected" — his wording, 2026-09-14: "live should say
+        // connected."
+        //
+        // "Live" is the app describing itself; "Connected" is the answer to the question
+        // he is actually asking, which is whether the phone is on the far machine. And
+        // "Failed" reads as a verdict with nothing to do about it, where "Disconnected"
+        // says where he is — the reason is still printed on the screen underneath.
+        case .live:       return "Connected"
+        case .failed:     return "Disconnected"
         }
     }
 
