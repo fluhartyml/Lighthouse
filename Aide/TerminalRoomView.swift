@@ -744,10 +744,25 @@ struct TerminalRoomView: View {
                 // sennds the send should only send" — then, when Return was made to insert
                 // a line instead: "you can remove the return" / "its not needed."
                 //
-                // So the field is single-line and there is no onSubmit. The Send button is
-                // the only way a message leaves, which is the point: the irreversible
-                // action needs a deliberate reach, and the obvious key does not take it.
-                .submitLabel(.done)
+                // So the field is single-line and Send is still the only way a MESSAGE
+                // leaves — the irreversible action needs a deliberate reach, and the
+                // obvious key does not take it.
+                //
+                // ⛔ BUT THE KEY ITSELF IS NOT IDLE ANY MORE. His report, 2026-09-14: "the
+                // check mark doesnt press right arrow and return it just makes the
+                // keyboard dissappear." The single most common thing his thumb needs is
+                // exactly one keystroke — right arrow ACCEPTS the command Claude Code is
+                // suggesting — and the key was spending itself dismissing a keyboard he
+                // did not ask to dismiss.
+                //
+                // ⚠️ iOS OWNS THIS KEY'S GLYPH. A custom label cannot be drawn on the
+                // system return key; `.go` is the closest word the system offers and it
+                // reads as accept-and-run, where a checkmark read as "done typing".
+                .submitLabel(.go)
+                .onSubmit {
+                    terminal.acceptSuggestion()
+                    draftFocused = true
+                }
 
             Button("Send", action: sendDraft)
                 .buttonStyle(.borderedProminent)

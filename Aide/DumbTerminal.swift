@@ -328,6 +328,33 @@ final class DumbTerminal {
         return f.string(from: date)
     }
 
+    /// ⛔ TWO KEYSTROKES IN ONE PRESS: accept the suggestion, then run it.
+    ///
+    /// His report, 2026-09-14: "the check mark doesnt press right arrow and return it
+    /// just makes the keyboard dissappear."
+    ///
+    /// Return was deliberately unbound here so that only Send sends — his ruling of
+    /// 2026-09-13, "the return sennds the send should only send" — which left the key
+    /// doing nothing at all. Shell Citadel solved this at build 115 and Lighthouse never
+    /// got the port; this is that port.
+    ///
+    /// ⚠️ IT DOES NOT SEND THE DRAFT, and that distinction is the whole point of the
+    /// earlier ruling. It sends one arrow and one Return to the far side and leaves his
+    /// text alone.
+    ///
+    /// ⚠️ THE PAUSE IS LOAD-BEARING. The arrow loads Claude Code's suggested command into
+    /// the prompt and the far side needs a moment to redraw it; the two writes sent back
+    /// to back can arrive before the suggestion is in place, and then Return runs an empty
+    /// line.
+    func acceptSuggestion() {
+        guard let writer, state.isLive else { return }
+        Task {
+            try? await writer.write(ByteBuffer(string: "\u{1B}[C"))
+            try? await Task.sleep(for: .milliseconds(60))
+            try? await writer.write(ByteBuffer(string: "\r"))
+        }
+    }
+
     /// Send raw bytes with no newline — for keys that are not text (Escape, Ctrl-C).
     func sendRaw(_ bytes: String) {
         guard let writer, state.isLive else { return }
