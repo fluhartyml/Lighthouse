@@ -1,0 +1,87 @@
+//
+//  AsciiTextBufferTests.swift
+//  AideTests
+//
+//  ⛔ THE SCREEN IS CHECKED AGAINST TMUX, NOT AGAINST AN OPINION.
+//
+//  Every case below is a sequence `tmux` actually sends, and every expectation was taken
+//  from `tmux capture-pane` — tmux's own model of the same screen — replayed through a
+//  recorded client stream rather than reasoned about.
+//
+//  Michael, 2026-09-14: "can you make the iPhone display look as identical as the
+//  MacBook tmux claude terminal?" The faults these cover are the ones that made it
+//  differ: a line that never wrapped, gaps that never opened or closed, an erase that
+//  never happened, and a cursor that was parked and never put back. Left alone they
+//  merged two frames onto one row — "ArcTip", "term38a1" — which reads as random
+//  corruption and is not random at all.
+//
+
+import Foundation
+import Testing
+@testable import Aide
+
+struct AsciiTextBufferTests {
+
+    private func screen(_ stream: String) -> [String] {
+        let buf = AsciiTextBuffer()
+        buf.feed(stream)
+        return buf.text.components(separatedBy: "\n")
+    }
+
+    @Test func fillingTheLastColumnWrapsInsteadOfOverwritingIt() {
+        // 86 characters on an 85-column screen: the 86th belongs on the next row.
+        // This used to clamp to the last column, so the 85th was overwritten and lost.
+        let rows = screen(String(repeating: "A", count: 86))
+        #expect(rows[0] == String(repeating: "A", count: 85))
+        #expect(rows[1] == "A")
+    }
+
+    @Test func insertCharactersOpensAGapAndPushesTheRestRight() {
+        #expect(screen("ABCDEF\u{1B}[1;3H\u{1B}[2@")[0] == "AB  CDEF")
+    }
+
+    @Test func deleteCharactersClosesAGapAndPullsTheRestLeft() {
+        #expect(screen("ABCDEF\u{1B}[1;3H\u{1B}[2P")[0] == "ABEF")
+    }
+
+    @Test func eraseCharactersBlanksInPlaceWithoutMovingAnything() {
+        #expect(screen("ABCDEF\u{1B}[1;3H\u{1B}[2X")[0] == "AB  EF")
+    }
+
+    @Test func aRestoredCursorGoesBackWhereItWasParked() {
+        // ESC 7 … ESC 8 brackets a partial repaint. Ignoring the restore left the next
+        // write wherever the repaint ended — a status line through a file path.
+        let rows = screen("ANCHOR\u{1B}7\u{1B}[5;40Hwandered\u{1B}8-RESTORED")
+        #expect(rows[0] == "ANCHOR-RESTORED")
+    }
+
+    @Test func insertAndDeleteLinesStayInsideTheScrollingRegion() {
+        // A region of rows 1–3: inserting a line at the top must not disturb row 4.
+        let rows = screen("one\r\ntwo\r\nthree\r\nfour\u{1B}[1;3r\u{1B}[1;1H\u{1B}[1L")
+        #expect(rows[0] == "")
+        #expect(rows[1] == "one")
+        #expect(rows[3] == "four")
+    }
+
+    @Test func theCharactersThemselvesSurvive() {
+        // Blanking everything above 0x7E deleted the marks that show structure.
+        let rows = screen("⏺ Bash(cd)\r\n  ⎿  Running…")
+        #expect(rows[0] == "⏺ Bash(cd)")
+        #expect(rows[1] == "  ⎿  Running…")
+    }
+
+    @Test func aWideGlyphTakesTwoColumnsAndPrintsAsOneCharacter() {
+        // Two cells of arithmetic so tmux's numbered repaints land right, one character
+        // on the way out so the phone is not padded with a phantom space.
+        let rows = screen("🔢x")
+        #expect(rows[0] == "🔢x")
+    }
+
+    @Test func theScreenNeverGrowsPastItsOwnHeight() {
+        // Addressing past the last row lands ON the last row. Manufacturing row 21 is
+        // how the status line came to be printed twice.
+        let buf = AsciiTextBuffer()
+        buf.feed("\u{1B}[40;1HBEYOND")
+        #expect(buf.text.components(separatedBy: "\n").count <= 20)
+    }
+}

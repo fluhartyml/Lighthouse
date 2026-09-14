@@ -54,6 +54,36 @@ final class AsciiTextBuffer {
     private var cursorRow = 0
     private var cursorCol = 0
 
+    /// ⛔ THE CURSOR SITS ON THE LAST COLUMN, IT DOES NOT MOVE OFF IT.
+    ///
+    /// A terminal that has just filled column 85 leaves the cursor THERE and remembers
+    /// that the next character belongs on the next row. Clamping to `width - 1` instead
+    /// — which is what this did — made every 85th character overwrite its neighbour and
+    /// silently lose it, and the row after it never began.
+    ///
+    /// ⚠️ IT SHOWED UP AS A MISSING LETTER, NOT AS A MISSING LINE. tmux wrapped
+    /// `...CLI-Claud` onto a second row holding one quote mark; the phone showed
+    /// `...CLI-Clau` and no second row at all.
+    private var pendingWrap = false
+
+    /// The scrolling region, 0-based and inclusive. tmux sets one with CSI r whenever it
+    /// repaints part of a screen, and a line feed inside it must scroll THAT BAND rather
+    /// than the whole screen.
+    private var scrollTop = 0
+    private var scrollBottom = 19
+
+    /// ⛔ SAVE AND RESTORE, WHICH WAS NOT IMPLEMENTED AND IS NOT OPTIONAL.
+    ///
+    /// tmux brackets a partial repaint with ESC 7 … ESC 8: park the cursor, draw
+    /// somewhere else, put it back. With the restore ignored, the cursor stayed wherever
+    /// the repaint left it and the NEXT write landed in the wrong row entirely — which is
+    /// how a status line ends up written through the middle of a file path.
+    private var savedRow = 0
+    private var savedCol = 0
+
+    /// The last printable character, kept only so CSI b (repeat) can repeat it.
+    private var lastPrinted: Character? = nil
+
     private(set) var escapesStripped = 0
     private(set) var nonAsciiDropped = 0
 
@@ -67,6 +97,11 @@ final class AsciiTextBuffer {
         nonAsciiDropped = 0
         mode = .text
         csiParams = []; csiCurrent = nil; csiPrivate = false
+        pendingWrap = false
+        scrollTop = 0
+        scrollBottom = height - 1
+        savedRow = 0; savedCol = 0
+        lastPrinted = nil
     }
 
     // MARK: - What the view draws
@@ -74,7 +109,7 @@ final class AsciiTextBuffer {
     /// The screen as text, trailing blanks trimmed, with the spinner row replaced by his
     /// wording. Blank rows at the foot are dropped so the phone is not padded with air.
     var text: String {
-        var out = rows.map { String($0).replacingOccurrences(of: "\u{0}", with: " ") }
+        var out = rows.map { String($0).replacingOccurrences(of: "\u{0}", with: "") }
         out = out.map { line -> String in
             let trimmed = String(line.reversed().drop { $0 == " " }.reversed())
             return thinking(in: trimmed) ?? trimmed
@@ -184,8 +219,14 @@ final class AsciiTextBuffer {
             case "[": mode = .csi; csiParams = []; csiCurrent = nil; csiPrivate = false
             case "]": mode = .osc
             case "(", ")", "*", "+": mode = .charset
-            case "M": scrollDown(); mode = .text; escapesStripped += 1
-            case "D": lineFeed();   mode = .text; escapesStripped += 1
+            case "M": reverseIndex(); mode = .text; escapesStripped += 1
+            case "D": lineFeed();     mode = .text; escapesStripped += 1
+            case "7": savedRow = cursorRow; savedCol = cursorCol; mode = .text; escapesStripped += 1
+            case "8":
+                cursorRow = min(max(savedRow, 0), rows.count - 1)
+                cursorCol = min(max(savedCol, 0), width - 1)
+                pendingWrap = false
+                mode = .text; escapesStripped += 1
             default:  mode = .text; escapesStripped += 1
             }
             return
@@ -284,9 +325,22 @@ final class AsciiTextBuffer {
                 // have — "Bash(cd" became " Bash (cd". tmux gives these one column.
                 return
             }
+            // ⛔ THE CHARACTER ITSELF, NOT A BLANK IN ITS PLACE. His instruction,
+            // 2026-09-14: "can you make the iPhone display look as identical as the
+            // MacBook tmux claude terminal?"
+            //
+            // Blanking everything above 0x7E was right when the screen was a cell grid
+            // that had to align, and it is wrong now the screen is text: it deleted ⏺, ⎿,
+            // ·, ✓ and every box rule, so his phone read "Bash(cd" where the Mac read
+            // "⏺ Bash(cd" and a tree of results lost the branch marks that show what
+            // belongs to what.
+            //
+            // ⚠️ THE COLUMN ARITHMETIC IS UNCHANGED AND THAT IS THE POINT. A wide glyph
+            // still takes two cells; the second is reserved rather than filled, so tmux's
+            // numbered repaints keep landing where tmux means them to.
             nonAsciiDropped += 1
-            put(" ")
-            if Self.isWide(u) { put(" ") }
+            put(Character(u))
+            if Self.isWide(u) { putContinuation() }
         }
     }
 
@@ -344,35 +398,90 @@ final class AsciiTextBuffer {
 
     private func put(_ c: Character) {
         guard cursorRow >= 0 else { return }
+        // The character that was held back when the last column filled goes on the next
+        // row, which is what the far side already believes happened.
+        if pendingWrap {
+            pendingWrap = false
+            cursorCol = 0
+            lineFeed()
+        }
         growIfNeeded()
+        guard cursorRow < rows.count else { return }
         if cursorCol >= width { cursorCol = width - 1 }
         rows[cursorRow][cursorCol] = c
-        cursorCol += 1
-        if cursorCol >= width { cursorCol = width - 1 }
+        lastPrinted = c
+        if cursorCol == width - 1 { pendingWrap = true } else { cursorCol += 1 }
+    }
+
+    /// ⛔ THE SCREEN IS EXACTLY `height` ROWS. IT DOES NOT GROW.
+    ///
+    /// This used to append rows on demand up to 200, which sounds harmless and is not:
+    /// tmux addresses row 20 for its status line, and any drift that pushed a write one
+    /// row lower MANUFACTURED row 21 instead of being corrected by the screen's own
+    /// edges. The diff against `tmux capture-pane` showed the status line printed twice,
+    /// on two different rows, which is a screen that has lost track of how tall it is.
+    ///
+    /// A real terminal cannot do that. Addressing past the last row lands ON the last row.
+    /// The second cell of a two-column glyph. It holds the screen's arithmetic and is
+    /// removed on the way out, so the character is not followed by a phantom space.
+    private func putContinuation() {
+        guard cursorRow < rows.count else { return }
+        if pendingWrap { return }
+        rows[cursorRow][cursorCol] = "\u{0}"
+        if cursorCol == width - 1 { pendingWrap = true } else { cursorCol += 1 }
     }
 
     private func growIfNeeded() {
-        while cursorRow >= rows.count && rows.count < 200 {
+        while rows.count < height {
             rows.append(Array(repeating: " ", count: width))
         }
+        if rows.count > height { rows.removeLast(rows.count - height) }
         if cursorRow >= rows.count { cursorRow = rows.count - 1 }
+        if cursorRow < 0 { cursorRow = 0 }
     }
 
+    /// ⛔ A LINE FEED SCROLLS THE REGION, NOT THE SCREEN.
+    ///
+    /// tmux sets a scrolling region (CSI r) around the part of the screen it is about to
+    /// move, then feeds lines inside it. Scrolling the WHOLE screen for those dragged
+    /// every untouched row up by one, and the next absolutely-addressed repaint then wrote
+    /// its text into rows that had already shifted underneath it — two different frames
+    /// interleaved on one row, which is exactly the "term38a1" mangling he photographed.
     private func lineFeed() {
-        cursorRow += 1
-        if cursorRow >= height {
-            cursorRow = height - 1
-            rows.removeFirst()
-            rows.append(Array(repeating: " ", count: width))
+        pendingWrap = false
+        if cursorRow == scrollBottom {
+            scrollRegionUp(1)
+        } else if cursorRow < height - 1 {
+            cursorRow += 1
         }
         growIfNeeded()
     }
 
-    private func scrollDown() {
-        if cursorRow > 0 { cursorRow -= 1 }
-        else {
-            rows.insert(Array(repeating: " ", count: width), at: 0)
-            if rows.count > height { rows.removeLast() }
+    /// ESC M — up one row, scrolling the region the other way at the top of it.
+    private func reverseIndex() {
+        pendingWrap = false
+        if cursorRow == scrollTop {
+            scrollRegionDown(1)
+        } else if cursorRow > 0 {
+            cursorRow -= 1
+        }
+    }
+
+    private func blankRow() -> [Character] { Array(repeating: " ", count: width) }
+
+    private func scrollRegionUp(_ n: Int) {
+        guard scrollTop <= scrollBottom, scrollBottom < rows.count else { return }
+        for _ in 0..<max(n, 1) {
+            rows.remove(at: scrollTop)
+            rows.insert(blankRow(), at: scrollBottom)
+        }
+    }
+
+    private func scrollRegionDown(_ n: Int) {
+        guard scrollTop <= scrollBottom, scrollBottom < rows.count else { return }
+        for _ in 0..<max(n, 1) {
+            rows.remove(at: scrollBottom)
+            rows.insert(blankRow(), at: scrollTop)
         }
     }
 
@@ -382,14 +491,77 @@ final class AsciiTextBuffer {
         case "H", "f":
             cursorRow = max(0, (csiParams.count > 0 ? max(p0, 1) : 1) - 1)
             let col = csiParams.count > 1 ? max(csiParams[1], 1) : 1
-            cursorCol = max(0, col - 1)
+            cursorCol = min(width - 1, max(0, col - 1))
+            cursorRow = min(cursorRow, height - 1)
+            pendingWrap = false
             growIfNeeded()
-        case "A": cursorRow = max(0, cursorRow - max(p0, 1))
-        case "B": cursorRow = cursorRow + max(p0, 1); growIfNeeded()
-        case "C": cursorCol = min(width - 1, cursorCol + max(p0, 1))
-        case "D": cursorCol = max(0, cursorCol - max(p0, 1))
-        case "G": cursorCol = max(0, max(p0, 1) - 1)
-        case "d": cursorRow = max(0, max(p0, 1) - 1); growIfNeeded()
+        case "A": cursorRow = max(0, cursorRow - max(p0, 1)); pendingWrap = false
+        case "B": cursorRow = min(height - 1, cursorRow + max(p0, 1)); growIfNeeded(); pendingWrap = false
+        case "C": cursorCol = min(width - 1, cursorCol + max(p0, 1)); pendingWrap = false
+        case "D": cursorCol = max(0, cursorCol - max(p0, 1)); pendingWrap = false
+        case "G", "`": cursorCol = min(width - 1, max(0, max(p0, 1) - 1)); pendingWrap = false
+        case "d": cursorRow = min(height - 1, max(0, max(p0, 1) - 1)); growIfNeeded(); pendingWrap = false
+
+        // ⛔ THE FOUR THAT WERE MISSING, AND THEY ARE THE ONES TMUX LEANS ON.
+        //
+        // Editing a line in place is not "rewrite the whole row" — it is "open a gap",
+        // "close a gap", "blank these cells". With none of them implemented the
+        // surrounding text never moved, so an update wrote its new characters INTO the
+        // old ones and left the rest of the previous frame standing. That is the whole
+        // shape of what he saw: "ArcTip" is `Tip` written over `Architecting…` with the
+        // first three characters of the old line never cleared.
+        case "@":                                   // ICH — open a gap, push right
+            guard cursorRow < rows.count else { return }
+            let n = min(max(p0, 1), width - cursorCol)
+            for _ in 0..<n {
+                rows[cursorRow].insert(" ", at: cursorCol)
+                rows[cursorRow].removeLast()
+            }
+            pendingWrap = false
+        case "P":                                   // DCH — close a gap, pull left
+            guard cursorRow < rows.count else { return }
+            let n = min(max(p0, 1), width - cursorCol)
+            for _ in 0..<n {
+                rows[cursorRow].remove(at: cursorCol)
+                rows[cursorRow].append(" ")
+            }
+            pendingWrap = false
+        case "X":                                   // ECH — blank cells where they stand
+            guard cursorRow < rows.count else { return }
+            let n = min(max(p0, 1), width - cursorCol)
+            if n > 0 { for i in cursorCol..<(cursorCol + n) { rows[cursorRow][i] = " " } }
+            pendingWrap = false
+        case "b":                                   // REP — repeat the last character
+            if let c = lastPrinted { for _ in 0..<max(p0, 1) { put(c) } }
+
+        case "L":                                   // IL — insert lines inside the region
+            guard cursorRow >= scrollTop, cursorRow <= scrollBottom else { return }
+            for _ in 0..<max(p0, 1) {
+                rows.remove(at: scrollBottom)
+                rows.insert(blankRow(), at: cursorRow)
+            }
+            pendingWrap = false
+        case "M":                                   // DL — delete lines inside the region
+            guard cursorRow >= scrollTop, cursorRow <= scrollBottom else { return }
+            for _ in 0..<max(p0, 1) {
+                rows.remove(at: cursorRow)
+                rows.insert(blankRow(), at: scrollBottom)
+            }
+            pendingWrap = false
+        case "S": scrollRegionUp(max(p0, 1))
+        case "T": scrollRegionDown(max(p0, 1))
+
+        case "r":                                   // DECSTBM — set the scrolling region
+            let top = csiParams.count > 0 ? max(p0, 1) : 1
+            let bottom = (csiParams.count > 1 && csiParams[1] > 0) ? csiParams[1] : height
+            scrollTop = min(max(top - 1, 0), height - 1)
+            scrollBottom = min(max(bottom - 1, scrollTop), height - 1)
+            cursorRow = scrollTop; cursorCol = 0; pendingWrap = false
+        case "s": savedRow = cursorRow; savedCol = cursorCol
+        case "u":
+            cursorRow = min(max(savedRow, 0), rows.count - 1)
+            cursorCol = min(max(savedCol, 0), width - 1)
+            pendingWrap = false
         case "K":
             guard cursorRow < rows.count else { return }
             switch p0 {
@@ -402,6 +574,10 @@ final class AsciiTextBuffer {
             case 2, 3:
                 rows = Array(repeating: Array(repeating: " ", count: width), count: height)
                 cursorRow = 0; cursorCol = 0
+            case 1:
+                guard cursorRow < rows.count else { return }
+                for i in 0...min(cursorCol, width - 1) { rows[cursorRow][i] = " " }
+                if cursorRow > 0 { for r in 0..<cursorRow { rows[r] = blankRow() } }
             default:
                 guard cursorRow < rows.count else { return }
                 if cursorCol < width { for i in cursorCol..<width { rows[cursorRow][i] = " " } }
