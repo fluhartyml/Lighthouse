@@ -54,7 +54,6 @@ struct TerminalRoomView: View {
     }
 
     @State private var terminal = DumbTerminal()
-    @State private var scrollback = TerminalScrollback()
     @State private var store = ConnectionProfileStore()
     @State private var draft = ""
     @State private var showingConnections = false
@@ -92,22 +91,6 @@ struct TerminalRoomView: View {
     /// come from the same arithmetic that chose the column count — one source, or the
     /// drawing and the geometry disagree.
     @State private var cellSize: CGSize = .zero
-
-    /// ⛔ READ IN THE BODY, NOT THROUGH A CLOSURE — and that distinction is the whole
-    /// bug it was written for. The gesture's `allowsHitTesting` first asked
-    /// `scrollback.canScroll`, which calls a stored closure to reach the emulator. A
-    /// closure is opaque to SwiftUI's observation: nothing registers a dependency on
-    /// `mouseReporting`, so when tmux turned mouse reporting on mid-session the view was
-    /// never invalidated and hit-testing stayed at the value from the FIRST render —
-    /// taken before the connection existed, so `false` forever.
-    ///
-    /// Michael, 2026-09-13: "im swiping up and down nothings happening." He was doing it
-    /// exactly right; the gesture had never been switched on.
-    private var canScroll: Bool {
-        terminal.state.isLive
-            && terminal.emulator.mouseReporting
-            && terminal.emulator.mouseSGR
-    }
 
     private var font: Font {
         (TerminalFont(rawValue: fontName) ?? .systemMono).font(size: fontSize)
@@ -225,28 +208,9 @@ struct TerminalRoomView: View {
         // grid stable.
         .onAppear {
             draftFocused = true
-            // One path to the wire. The controller never touches the connection itself.
-            scrollback.sendRaw = { [weak terminal] bytes in terminal?.sendRaw(bytes) }
-            // ⛔ THE GATE. Nothing is reported until the far side has asked for mouse
-            // events — tmux sends ?1000h/?1006h on attach and the emulator records it.
-            scrollback.reportPoint = { [weak terminal] in
-                guard let e = terminal?.emulator, e.cols > 0, e.rows > 0 else { return (1, 1) }
-                return (max(1, e.cols / 2), max(1, e.rows / 2))
-            }
-            scrollback.farSideInCopyMode = { [weak terminal] in
-                terminal?.emulator.copyModeIndicatorVisible ?? false
-            }
-            scrollback.farSideWantsMouse = { [weak terminal] in
-                guard let t = terminal else { return false }
-                return t.state.isLive && t.emulator.mouseReporting && t.emulator.mouseSGR
-            }
         }
         .onChange(of: terminal.state) { _, newState in
             draftFocused = true
-            // ⛔ A DROPPED CONNECTION LEAVES NO ONE TO SEND `q` TO. Clearing the flag
-            // locally means the next session does not start believing it is already in
-            // copy-mode and swallow the user's first scroll.
-            if !newState.isLive { scrollback.forgetWithoutSending() }
             // ⛔ PUSH THE SIZE THE MOMENT THE CONNECTION GOES LIVE.
             //
             // resizePTY refuses to write unless the session is already live, and the
@@ -300,43 +264,6 @@ struct TerminalRoomView: View {
                     .defaultScrollAnchor(.bottom)
                 }
             }
-            #if os(iOS)
-            // TWO-FINGER DRAG = SCROLLBACK. Sits ON TOP of the grid because the grid is
-            // a Canvas and takes no touches of its own; single-finger touches pass
-            // straight through, so tapping to raise the keyboard still works.
-            //
-            // The step is ONE CELL HEIGHT, so the text tracks his fingers instead of
-            // jumping — a fixed points-per-line would scroll a different amount at every
-            // text size, and the ladder runs 16 to 24.
-            .overlay(alignment: .trailing) {
-                TwoFingerScrollCatcher(
-                    lineHeight: cellSize.height > 0 ? cellSize.height : 16,
-                    onScroll: { scrollback.scroll(lines: $0) },
-                    onEnded: { }        // stays in history until he asks to come back
-                )
-                .frame(width: max(geo.size.width - Self.leftEdgeReservedForNavigation, 1))
-                .allowsHitTesting(canScroll)
-            }
-            .overlay(alignment: .top) {
-                // ⚠️ THE SCREEN IS FROZEN IN HISTORY WHILE THIS IS UP, and nothing else
-                // would say so — the tmux position counter sits in a corner that is
-                // often off the phone's narrow grid. Without this the app looks hung.
-                if scrollback.isActive {
-                    HStack(spacing: 8) {
-                        Image(systemName: "clock.arrow.circlepath")
-                        Text("Scrollback")
-                        Spacer()
-                        Button("Live") { scrollback.end() }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.mini)
-                    }
-                    .font(.system(size: 11, weight: .semibold))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(.thinMaterial)
-                }
-            }
-            #endif
             // Tell the far side how big the screen actually is. Without this tmux keeps
             // drawing for the 80x24 we asked for at connect time and the right-hand
             // columns fall off the phone.
@@ -554,17 +481,6 @@ struct TerminalRoomView: View {
                     // has no way to send.
                     Button("Send Escape") { terminal.sendRaw("\u{1B}") }
                     Button("Send Control-C") { terminal.sendRaw("\u{03}") }
-                    Divider()
-                    // ⚠️ A WAY OUT THAT IS NOT A GESTURE. If a two-finger drag ever
-                    // leaves copy-mode on and the screen frozen in history, this is the
-                    // door. A control whose only exit is the gesture that opened it is
-                    // a trap, and he reads this phone one-handed.
-                    Button("Page Back") {
-                        scrollback.scroll(lines: max(terminal.emulator.rows - 1, 5))
-                    }
-                    .disabled(!canScroll)
-                    Button("Return to Live") { scrollback.end() }
-                        .disabled(!scrollback.isActive)
     }
 
     /// The control strip: everything the navigation bar used to carry, plus the
@@ -700,7 +616,6 @@ struct TerminalRoomView: View {
             // this size and these numbers exist to be read off a screenshot.
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(terminal.emulator.cols)x\(terminal.emulator.rows)")
-                Text(canScroll ? (scrollback.isActive ? "hist" : "scrl") : "off")
                 Text("oob \(terminal.emulator.outOfRangeMoves)")
             }
             .font(.system(size: 8, design: .monospaced))
@@ -732,8 +647,7 @@ struct TerminalRoomView: View {
                      "\(terminal.emulator.cols)x\(terminal.emulator.rows)",
                      "ink \(terminal.emulator.nonBlankCells)",
                      "oob \(terminal.emulator.outOfRangeMoves)",
-                     canScroll ? (scrollback.isActive ? "scroll:hist" : "scroll:on") : "scroll:off",
-                     "drag \(scrollback.linesRequested)/whl \(scrollback.eventsSent)"]
+                     ]
         if !terminal.lastNote.isEmpty { parts.append(terminal.lastNote) }
         return parts.joined(separator: "  ")
     }
@@ -777,10 +691,6 @@ struct TerminalRoomView: View {
     private func sendDraft() {
         let line = draft
         guard !line.isEmpty else { return }
-        // ⛔ LEAVE HISTORY FIRST. In copy-mode tmux treats every character as a
-        // command rather than input, and some of them act (`g` jumps to the top of the
-        // buffer). The text would vanish and the screen would move for no visible reason.
-        scrollback.endBeforeSending()
         terminal.send(line)
         // Cleared immediately so the next thought can be typed while the last one is
         // still being read on the other end.
