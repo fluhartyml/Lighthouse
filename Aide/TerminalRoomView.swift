@@ -494,7 +494,7 @@ struct TerminalRoomView: View {
             // connections use the lightningbolt to connect."
             return store.selected?.isComplete == true
                 ? "Not connected.\n\nTap the lightning bolt to connect."
-                : "No machine set up yet.\n\nTap (…) to configure connections, then the lightning bolt to connect."
+                : "No machine set up yet.\n\nTap the teletype glyph to set one up, then the lightning bolt to connect."
         case .connecting:  return "Connecting…"
         case .live:        return "Connected. Waiting for output…"
         case .failed(let why): return "Failed:\n\n\(why)"
@@ -527,7 +527,10 @@ struct TerminalRoomView: View {
                         .disabled(terminal.state.isLive)
                     }
 
-                    Button("Connections…") { showingConnections = true }
+                    // ⛔ "Connections…" IS GONE FROM HERE ON PURPOSE — 2026-09-14. It is
+                    // the teletype glyph on the control strip now. Leaving a copy in the
+                    // menu would be two doors to one room, and the moment one of them
+                    // gained a behaviour the other did not, they would drift.
                     Button("Text Size…") { showingAppearance = true }
                     Divider()
                     // The two keys a terminal is useless without and a phone keyboard
@@ -612,6 +615,26 @@ struct TerminalRoomView: View {
             .font(.system(size: 19))
             .fixedSize()
             .layoutPriority(1)
+
+            // ⛔ CONNECTIONS LEFT THE (…) MENU — his ruling, 2026-09-14:
+            // "i would like the (...) connections moved into the teletype glyph on the
+            // same level as the (...) and lightning bolt just like the SC ... the
+            // connections cards are opened by the teletype glyph being touched."
+            //
+            // ⚠️ THE GLYPH IS HIS OWN VOCABULARY, not an import. He named `teletype` for
+            // Shell Citadel first — "you can embellish each card with teletype icons" —
+            // and the same symbol marks each card in the sheet this opens, so the button
+            // and the thing it reaches are the same picture.
+            //
+            // One tap into the sheet, no menu. A destination two taps deep behind an
+            // ellipsis is a destination he has to remember is there.
+            Button { showingConnections = true } label: {
+                Image(systemName: "teletype")
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 19))
+            .fixedSize()
+            .layoutPriority(1)
         }
         .font(.system(size: 11, design: .monospaced))
         .padding(.horizontal, 8)
@@ -644,6 +667,15 @@ struct TerminalRoomView: View {
 
             Menu { terminalMenu } label: {
                 Image(systemName: "ellipsis.circle")
+            }
+            .buttonStyle(.plain)
+
+            // ⛔ BELOW THE (…), AND THAT IS HIS PLACEMENT, NOT A GUESS.
+            // 2026-09-14: "landscape put the teletype below the (...)".
+            // Portrait runs the same order left-to-right, so the two axes stay learnable
+            // as one layout rather than two.
+            Button { showingConnections = true } label: {
+                Image(systemName: "teletype")
             }
             .buttonStyle(.plain)
 
