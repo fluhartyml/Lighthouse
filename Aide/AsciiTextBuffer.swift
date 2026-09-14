@@ -2,31 +2,40 @@
 //  AsciiTextBuffer.swift
 //  Lighthouse
 //
-//  ⛔ THE PHONE KEEPS THE TEXT. THE SERVER KEEPS NOTHING FOR US.
-//
-//  His specification, 2026-09-14, read back and confirmed:
-//
-//    "our terminal client is dumber than dumb it cant display ansi of any kind"
-//    "does it send text characters and non ascii sequences like escape codes that can
-//     be filtered out on the iphone?" — yes
-//    "can that filtered text now be considered pure ascii?" — yes
-//    "are you ... able to buffer the text only on the iphone?" — yes
+//  ⛔ A SCREEN OF ASCII, NOT A STREAM OF IT. Rebuilt 2026-09-14 after the stream version
+//  was measured and failed.
 //
 //  ─────────────────────────────────────────────────────────────────────────────
-//  WHAT THIS IS, AND WHAT IT REPLACES
+//  WHY THE STREAM VERSION COULD NOT WORK, MEASURED RATHER THAN ARGUED
 //
-//  `TerminalEmulator` mirrors tmux's screen cell for cell. That is why the right-hand
-//  columns fall off a phone: tmux draws 85 wide and the phone can show about 37, so
-//  everything past column 37 is simply not on screen.
+//  Sixty seconds of his real session, recorded read-only while he scrolled:
 //
-//  This keeps TEXT instead of a grid. Once the escape codes are stripped, what is left
-//  is characters, and characters can be laid out at whatever width the phone happens to
-//  be. He made that point himself when I claimed the cutoff was permanent:
-//  "no it doesnt if you answered me honestly about stripping everything from the tmux to
-//  the iphones local buffer." He was right.
+//      2,289,594 bytes
+//      CSI H  "go to row R, column C"      13,022
+//      CSI K  "wipe this line"             10,911
+//      CSI C  "skip ahead N columns"       10,897
+//      CSI S/T  scroll up / scroll down         0        ← none. not one.
 //
-//  ⛔ NOTHING HERE REACHES THE FAR SIDE. No wheel events, no copy-mode, no options. It
-//  reads bytes that were being received anyway. It works against a Raspberry Pi.
+//  ⭐ TMUX NEVER SCROLLS. IT REPAINTS. There is no moment when a line "scrolls off the
+//  top" for a stream reader to catch — every change arrives as an absolute rewrite of a
+//  numbered row. Replaying that recording through the stream filter produced 4,000 lines
+//  and every single one was EMPTY.
+//
+//  So the phone has to hold the rows the way tmux thinks of them. That is not a
+//  concession to ANSI: nothing here is DISPLAYED as ANSI, and his rule stands — "our
+//  terminal client is dumber than dumb it cant display ansi of any kind." The escape
+//  codes are read for WHERE the text goes, then thrown away. What comes out is
+//  characters between 0x20 and 0x7E and nothing else.
+//
+//  ⭐ AND THE TWO FAULTS HE SAW BOTH DISSOLVE:
+//
+//  "automodeon" — the gaps between his words were 10,897 skip-ahead jumps carrying no
+//  space character. Writing into columns puts the spaces back because the columns were
+//  never touched.
+//
+//  "9SproutingSprouting5134657601Sprouting3" — the spinner is ONE ROW being rewritten.
+//  A screen holds one row. It stops accumulating for free, because there is nowhere for
+//  it to accumulate.
 //  ─────────────────────────────────────────────────────────────────────────────
 //
 
@@ -35,102 +44,113 @@ import Foundation
 @Observable
 final class AsciiTextBuffer {
 
-    /// Every line kept, oldest first. Plain characters only — no escapes, no colour,
-    /// nothing above 0x7E.
-    private(set) var lines: [String] = []
+    /// The far side's geometry, which is fixed — the phone reports 85x20 and never
+    /// changes it. Rows grow if the far side ever addresses past them rather than
+    /// dropping the text on the floor.
+    private var width = 85
+    private var height = 20
 
-    /// The line still being written, not yet terminated by a newline.
-    private(set) var current: String = ""
+    private var rows: [[Character]] = []
+    private var cursorRow = 0
+    private var cursorCol = 0
 
-    /// Counted so the instrument strip can show the filter working rather than asserting
-    /// that it does.
     private(set) var escapesStripped = 0
     private(set) var nonAsciiDropped = 0
 
-    /// Roughly a hundred screens on a phone. Old lines fall off the front; this is a
-    /// phone, not an archive.
-    private let limit = 4_000
-
-    // MARK: - The parser state
-    //
-    // ⚠️ A STATE MACHINE, NOT A REGULAR EXPRESSION. Escape sequences arrive split across
-    // reads — the ESC in one packet and the final byte in the next — so anything that
-    // matches against a whole string will miss them at packet boundaries and print the
-    // tail as text. That exact failure has already cost this project three builds, on
-    // CRLF, and the lesson was the same: parse the stream, not a snapshot.
-    private enum Mode {
-        case text
-        case escape          // saw ESC
-        case csi             // saw ESC [
-        case osc             // saw ESC ]  — runs to BEL or ESC \
-        case oscEscape       // inside OSC, saw ESC (expecting \)
-        case charset         // saw ESC ( or ESC ) — one more byte to swallow
-    }
-    private var mode: Mode = .text
+    init() { reset() }
 
     func reset() {
-        lines.removeAll()
-        current = ""
+        rows = Array(repeating: Array(repeating: " ", count: width), count: height)
+        cursorRow = 0
+        cursorCol = 0
         escapesStripped = 0
         nonAsciiDropped = 0
         mode = .text
+        csiParams = []; csiCurrent = nil; csiPrivate = false
     }
 
-    // MARK: - Feeding
+    // MARK: - What the view draws
 
-    /// Push received text through the filter.
-    func feed(_ text: String) {
-        for scalar in text.unicodeScalars {
-            consume(scalar)
+    /// The screen as text, trailing blanks trimmed, with the spinner row replaced by his
+    /// wording. Blank rows at the foot are dropped so the phone is not padded with air.
+    var text: String {
+        var out = rows.map { String($0).replacingOccurrences(of: "\u{0}", with: " ") }
+        out = out.map { line -> String in
+            let trimmed = String(line.reversed().drop { $0 == " " }.reversed())
+            return thinking(in: trimmed) ?? trimmed
         }
-        trim()
+        while let last = out.last, last.trimmingCharacters(in: .whitespaces).isEmpty {
+            out.removeLast()
+        }
+        return out.joined(separator: "\n")
+    }
+
+    /// ⛔ THE SPINNER BECOMES HIS SENTENCE. His instruction: "i want the iphone to
+    /// reproduce those as a 'thinking. . .{timer}' static display."
+    ///
+    /// The word is deliberately not kept. He named why: "it doesnt always say brewed,
+    /// sometimes it says photosynthesized or some other quarky way to say you are
+    /// thinking." The word is decoration and changes every second; the parenthesised
+    /// timer is the only part carrying information.
+    private func thinking(in line: String) -> String? {
+        guard line.contains("esc to interrupt") || line.range(of: #"\(\d+s"#, options: .regularExpression) != nil else {
+            return nil
+        }
+        guard let m = line.range(of: #"\((\d+)s"#, options: .regularExpression) else { return nil }
+        let seconds = line[m].dropFirst().dropLast()
+        return "thinking. . . \(seconds)s"
+    }
+
+    // MARK: - The parser
+
+    private enum Mode { case text, escape, csi, osc, oscEscape, charset }
+    private var mode: Mode = .text
+    private var csiParams: [Int] = []
+    private var csiCurrent: Int? = nil
+    private var csiPrivate = false
+
+    func feed(_ text: String) {
+        for u in text.unicodeScalars { consume(u) }
     }
 
     private func consume(_ u: Unicode.Scalar) {
         let v = u.value
-
         switch mode {
         case .escape:
             switch u {
-            case "[":  mode = .csi
-            case "]":  mode = .osc
+            case "[": mode = .csi; csiParams = []; csiCurrent = nil; csiPrivate = false
+            case "]": mode = .osc
             case "(", ")", "*", "+": mode = .charset
-            default:   mode = .text; escapesStripped += 1   // two-byte escape, done
+            case "M": scrollDown(); mode = .text; escapesStripped += 1
+            case "D": lineFeed();   mode = .text; escapesStripped += 1
+            default:  mode = .text; escapesStripped += 1
             }
             return
 
         case .csi:
-            // A CSI ends at the first byte in 0x40...0x7E.
+            if v >= 0x30 && v <= 0x39 { csiCurrent = (csiCurrent ?? 0) * 10 + Int(v - 0x30); return }
+            if u == ";" { csiParams.append(csiCurrent ?? 0); csiCurrent = nil; return }
+            if u == "?" { csiPrivate = true; return }
             if v >= 0x40 && v <= 0x7E {
+                csiParams.append(csiCurrent ?? 0); csiCurrent = nil
                 mode = .text
                 escapesStripped += 1
-                // ⛔ ONE ESCAPE IS NOT DISCARDED, AND IT IS THE ONE THAT MATTERS.
-                // `CSI K` erases the line from the cursor. Claude Code redraws its
-                // status line with it on every tick. Throwing it away is what turned one
-                // spinner into a hundred buffered copies of itself — the thing he spotted
-                // before it was ever built: "the *actioning or *photosynthesizing
-                // animations with the countup timers".
-                if u == "K" { current = "" }
-                // `CSI J` clears the screen. Treat it as a fresh start on the live line
-                // rather than as content.
-                if u == "J" { current = "" }
+                if !csiPrivate { applyCSI(u) }
             }
             return
 
         case .osc:
-            if v == 0x07 { mode = .text; escapesStripped += 1 }      // BEL
+            if v == 0x07 { mode = .text; escapesStripped += 1 }
             else if v == 0x1B { mode = .oscEscape }
             return
 
         case .oscEscape:
-            // ESC \ is the string terminator. Anything else means the OSC continues.
             mode = (u == "\\") ? .text : .osc
             if mode == .text { escapesStripped += 1 }
             return
 
         case .charset:
-            mode = .text
-            escapesStripped += 1
+            mode = .text; escapesStripped += 1
             return
 
         case .text:
@@ -138,66 +158,94 @@ final class AsciiTextBuffer {
         }
 
         switch v {
-        case 0x1B:                       // ESC
-            mode = .escape
-            return
-        case 0x0A:                       // LF — ends the line
-            lines.append(current)
-            current = ""
-            return
-        case 0x0D:
-            // ⛔ CR IS "GO BACK TO COLUMN ONE", NOT "NOTHING". An animated status line is
-            // written, then a CR brings the cursor home and it is written again over the
-            // top. THAT is what makes it one line instead of many, and the information
-            // lives in this single byte. Dropping it — which the first version of this
-            // file did — is what would have filled the buffer with the spinner.
-            current = ""
-            return
-        case 0x09:                       // TAB — kept, it is ASCII and it is layout
-            current.append("\t")
-            return
-        case 0x20...0x7E:                // printable ASCII
-            current.unicodeScalars.append(u)
-            return
+        case 0x1B: mode = .escape
+        case 0x0A: lineFeed()
+        case 0x0D: cursorCol = 0
+        case 0x08: cursorCol = max(0, cursorCol - 1)
+        case 0x09: cursorCol = min(width - 1, (cursorCol / 8 + 1) * 8)
+        case 0x20...0x7E: put(Character(u))
         default:
-            // ⛔ EVERYTHING ELSE GOES, and this is the line that makes the claim true.
-            // Control characters below 0x20, DEL, and every byte above 0x7E — which is
-            // where tmux's UTF-8 box drawing lives. Measured at 480 bytes for a single
-            // pane border, and neither TERM nor LANG could stop the server sending them.
+            // Everything above 0x7E — tmux's UTF-8 box drawing and Claude Code's glyphs.
+            // ⚠️ IT STILL OCCUPIES A COLUMN. Dropping it without advancing would pull the
+            // rest of the line left and misalign every column after it.
             nonAsciiDropped += 1
-            return
+            put(" ")
         }
     }
 
-    private func trim() {
-        if lines.count > limit {
-            lines.removeFirst(lines.count - limit)
+    // MARK: - Screen operations
+
+    private func put(_ c: Character) {
+        guard cursorRow >= 0 else { return }
+        growIfNeeded()
+        if cursorCol >= width { cursorCol = width - 1 }
+        rows[cursorRow][cursorCol] = c
+        cursorCol += 1
+        if cursorCol >= width { cursorCol = width - 1 }
+    }
+
+    private func growIfNeeded() {
+        while cursorRow >= rows.count && rows.count < 200 {
+            rows.append(Array(repeating: " ", count: width))
+        }
+        if cursorRow >= rows.count { cursorRow = rows.count - 1 }
+    }
+
+    private func lineFeed() {
+        cursorRow += 1
+        if cursorRow >= height {
+            cursorRow = height - 1
+            rows.removeFirst()
+            rows.append(Array(repeating: " ", count: width))
+        }
+        growIfNeeded()
+    }
+
+    private func scrollDown() {
+        if cursorRow > 0 { cursorRow -= 1 }
+        else {
+            rows.insert(Array(repeating: " ", count: width), at: 0)
+            if rows.count > height { rows.removeLast() }
         }
     }
 
-    // MARK: - The live line
-
-    /// ⛔ THE LINE STILL BEING REWRITTEN IS NOT PART OF THE TRANSCRIPT. It is held apart
-    /// so the view can draw it once, in place, as a status readout — which is exactly
-    /// what he asked for: "i want the iphone to reproduce those as a
-    /// 'thinking. . .{timer}' static display".
-    var liveLine: String { current.trimmingCharacters(in: .whitespaces) }
-
-    /// A spinner line reduced to his wording. Nil when the live line is ordinary text —
-    /// a half-typed command must never be mistaken for a status and hidden.
-    ///
-    /// The tell is a parenthesised elapsed time, `(12s`, which every one of these
-    /// carries no matter which word it is wearing that second — Actioning,
-    /// Photosynthesizing, Cooking. The word is decoration; the timer is the signal.
-    var thinkingStatus: String? {
-        let line = liveLine
-        guard let m = line.range(of: #"\((\d+)s"#, options: .regularExpression) else { return nil }
-        let seconds = line[m].dropFirst().dropLast()
-        return "thinking. . . \(seconds)s"
-    }
-
-    /// Everything as one string, including the unfinished line.
-    var text: String {
-        lines.joined(separator: "\n")
+    private func applyCSI(_ final: Unicode.Scalar) {
+        let p0 = csiParams.first ?? 0
+        switch final {
+        case "H", "f":
+            cursorRow = max(0, (csiParams.count > 0 ? max(p0, 1) : 1) - 1)
+            let col = csiParams.count > 1 ? max(csiParams[1], 1) : 1
+            cursorCol = max(0, col - 1)
+            growIfNeeded()
+        case "A": cursorRow = max(0, cursorRow - max(p0, 1))
+        case "B": cursorRow = cursorRow + max(p0, 1); growIfNeeded()
+        case "C": cursorCol = min(width - 1, cursorCol + max(p0, 1))
+        case "D": cursorCol = max(0, cursorCol - max(p0, 1))
+        case "G": cursorCol = max(0, max(p0, 1) - 1)
+        case "d": cursorRow = max(0, max(p0, 1) - 1); growIfNeeded()
+        case "K":
+            guard cursorRow < rows.count else { return }
+            switch p0 {
+            case 1:  for i in 0...min(cursorCol, width - 1) { rows[cursorRow][i] = " " }
+            case 2:  rows[cursorRow] = Array(repeating: " ", count: width)
+            default: if cursorCol < width { for i in cursorCol..<width { rows[cursorRow][i] = " " } }
+            }
+        case "J":
+            switch p0 {
+            case 2, 3:
+                rows = Array(repeating: Array(repeating: " ", count: width), count: height)
+                cursorRow = 0; cursorCol = 0
+            default:
+                guard cursorRow < rows.count else { return }
+                if cursorCol < width { for i in cursorCol..<width { rows[cursorRow][i] = " " } }
+                if cursorRow + 1 < rows.count {
+                    for r in (cursorRow + 1)..<rows.count {
+                        rows[r] = Array(repeating: " ", count: width)
+                    }
+                }
+            }
+        default:
+            break
+        }
     }
 }
