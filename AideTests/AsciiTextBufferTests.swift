@@ -94,6 +94,57 @@ struct AsciiTextBufferTests {
         #expect(rows.count > 1)
     }
 
+    // MARK: - The screen's three parts
+
+    /// A screen shaped the way the far side draws one: output, the prompt box bracketed
+    /// by rules, the footer, then tmux's status row last.
+    private func realScreen(typed: String = "those ansi lines can be used") -> String {
+        let rule = String(repeating: "\u{2500}", count: 85)
+        return [
+            "\u{23FA} Bash(cd /private/tmp) ",
+            "  \u{23BF}  Running…",
+            "",
+            rule,
+            "\u{276F} " + typed,
+            rule,
+            "  auto mode on (shift+tab to cycle)",
+            "",
+            " MB Claude                  1:zsh*                   Mon 14 Sep 12:08",
+        ].joined(separator: "\r\n")
+    }
+
+    @Test func theStatusRowBecomesTheTitleAndLeavesTheScreen() {
+        let buf = AsciiTextBuffer()
+        buf.feed(realScreen())
+        #expect(buf.sessionTitle == "MB Claude")
+        let screen = buf.screen(to: 37)
+        #expect(!screen.scrolling.contains("1:zsh*"))
+        #expect(!screen.pinned.contains("1:zsh*"))
+        #expect(screen.session == "MB Claude")
+    }
+
+    @Test func thePromptBoxIsPinnedAndTheOutputScrollsAboveIt() {
+        let buf = AsciiTextBuffer()
+        buf.feed(realScreen())
+        let screen = buf.screen(to: 37)
+        // What he typed sits in the pinned part, with a rule above and below it.
+        #expect(screen.pinned.contains("those ansi lines can be used"))
+        #expect(screen.pinned.contains("auto mode on"))
+        // The transcript keeps the output and does NOT keep the box.
+        #expect(screen.scrolling.contains("Bash(cd /private/tmp)"))
+        #expect(!screen.scrolling.contains("those ansi lines can be used"))
+    }
+
+    @Test func aScreenWithoutAPromptBoxFallsBackToOneScrollingColumn() {
+        // Claude Code draws other boxes, and a screen with no clear pair of rules must
+        // behave exactly as it did before any of this existed.
+        let buf = AsciiTextBuffer()
+        buf.feed("just some output\r\nand a second line")
+        let screen = buf.screen(to: 37)
+        #expect(screen.pinned.isEmpty)
+        #expect(screen.scrolling.contains("just some output"))
+    }
+
     @Test func theScreenNeverGrowsPastItsOwnHeight() {
         // Addressing past the last row lands ON the last row. Manufacturing row 21 is
         // how the status line came to be printed twice.

@@ -148,7 +148,7 @@ struct TerminalRoomView: View {
         // session, and this one removes the overlap that made it dangerous.
         .background(InteractivePopGate(disabled: false))
         #endif
-        .navigationTitle(store.selected?.name ?? "Terminal")
+        .navigationTitle(terminal.ascii.sessionTitle ?? store.selected?.name ?? "Terminal")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         // ⛔ NO NAVIGATION BAR. His ask, 2026-09-13: "the titlebar needs to go if possible."
@@ -259,20 +259,45 @@ struct TerminalRoomView: View {
                     //
                     // `grid` and TerminalEmulator are left in place, unrouted, the way
                     // TerminalView was — they are the record of how this worked.
-                    ScrollView {
-                        // ⛔ WRAPPED HERE, NOT BY SwiftUI. The phone's own column count is
-                        // the only place that knows how wide the screen actually is, and a
-                        // hanging indent needs that number. His ask: "lets fix the
-                        // wrapping."
-                        Text(terminal.ascii.wrapped(to: phoneColumns(for: geo.size)))
-                            .font(font)
-                            .foregroundStyle(Color.green)
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(6)
-                            .id("bottom")
+                    // ⛔ THE PROMPT BOX SITS STILL AND THE OUTPUT SCROLLS PAST IT.
+                    //
+                    // His design, 2026-09-14: "when i typed on the terminal via macook the
+                    // text showed up cleanly in the lines ... if the iphone repositioned
+                    // them to the bottom the terminal text would scroll above them."
+                    //
+                    // That is how the Mac reads, and it is the shape the phone was missing:
+                    // the box was floating in the middle of the flow, so what he had just
+                    // typed moved every time output arrived.
+                    //
+                    // ⚠️ `pinned` IS EMPTY WHENEVER THE SPLIT IS NOT OBVIOUS, and then this
+                    // is exactly the view it was before — one scrolling column.
+                    let screen = terminal.ascii.screen(to: phoneColumns(for: geo.size))
+                    VStack(spacing: 0) {
+                        ScrollView {
+                            // ⛔ WRAPPED HERE, NOT BY SwiftUI. The phone's own column count
+                            // is the only place that knows how wide the screen actually is,
+                            // and a hanging indent needs that number. His ask: "lets fix
+                            // the wrapping."
+                            Text(screen.scrolling)
+                                .font(font)
+                                .foregroundStyle(Color.green)
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(6)
+                                .id("bottom")
+                        }
+                        .defaultScrollAnchor(.bottom)
+
+                        if !screen.pinned.isEmpty {
+                            Text(screen.pinned)
+                                .font(font)
+                                .foregroundStyle(Color.green)
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 6)
+                                .padding(.bottom, 4)
+                        }
                     }
-                    .defaultScrollAnchor(.bottom)
                 }
             }
             // Tell the far side how big the screen actually is. Without this tmux keeps
@@ -661,7 +686,14 @@ struct TerminalRoomView: View {
 
     /// The counters, as one string. Kept together so they truncate as a unit.
     private var instruments: String {
-        var parts = ["in \(terminal.charsReceived)",
+        // ⛔ WHICH MACHINE, FIRST. His instruction, 2026-09-14: the status row should
+        // "populate the title of the window so the user knows which server they are
+        // attached to." The connection profile knows the host; only tmux knows which
+        // SESSION on it, and with several sessions on one machine that is the half that
+        // tells him where he is actually typing.
+        var parts: [String] = []
+        if let session = terminal.ascii.sessionTitle { parts.append(session) }
+        parts += ["in \(terminal.charsReceived)",
                      "\(terminal.emulator.cols)x\(terminal.emulator.rows)",
                      "ink \(terminal.emulator.nonBlankCells)",
                      "oob \(terminal.emulator.outOfRangeMoves)",

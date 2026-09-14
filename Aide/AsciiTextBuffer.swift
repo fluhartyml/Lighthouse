@@ -109,15 +109,108 @@ final class AsciiTextBuffer {
     /// The screen as text, trailing blanks trimmed, with the spinner row replaced by his
     /// wording. Blank rows at the foot are dropped so the phone is not padded with air.
     var text: String {
-        var out = rows.map { String($0).replacingOccurrences(of: "\u{0}", with: "") }
-        out = out.map { line -> String in
-            let trimmed = String(line.reversed().drop { $0 == " " }.reversed())
-            return thinking(in: trimmed) ?? trimmed
-        }
+        var out = lines()
         while let last = out.last, last.trimmingCharacters(in: .whitespaces).isEmpty {
             out.removeLast()
         }
         return out.joined(separator: "\n")
+    }
+
+    /// Every row of the screen, finished but not yet trimmed of its blank tail.
+    ///
+    /// ⚠️ THE BLANK TAIL IS STRUCTURE, NOT PADDING. tmux's status row is the LAST row,
+    /// and the rows above it are usually empty — dropping them first loses the only thing
+    /// that says where the status row is.
+    private func lines() -> [String] {
+        rows.map { row -> String in
+            let line = String(row).replacingOccurrences(of: "\u{0}", with: "")
+            let trimmed = String(line.reversed().drop { $0 == " " }.reversed())
+            return thinking(in: trimmed) ?? trimmed
+        }
+    }
+
+    /// ⛔ THE SCREEN HAS THREE PARTS AND THE PHONE SHOULD TREAT THEM DIFFERENTLY.
+    ///
+    /// His design, 2026-09-14: *"if the iphone repositioned them to the bottom the
+    /// terminal text would scroll above them"* — and, on the status row,
+    /// *"instead of dropping you use it to populate the title of the window so the user
+    /// knows which server they are attached to."*
+    ///
+    /// The far side already marks the division for us. The prompt box is bracketed by two
+    /// horizontal rules, and they are the only rows on the screen that never move — he
+    /// spotted that himself: *"i think those ansi lines are the text input lines from the
+    /// MacBook terminal so they havnt moved the entire time you have been working."*
+    ///
+    /// So: everything above the box SCROLLS, the box and the footer are PINNED to the
+    /// bottom the way they are on the Mac, and tmux's status row leaves the screen
+    /// entirely and becomes the title.
+    ///
+    /// ⚠️ IT FALLS BACK RATHER THAN GUESSES. Claude Code draws other boxes — a permission
+    /// dialog, a menu — and a screen without a clear pair of rules returns everything as
+    /// scrolling text, which is exactly what the phone did before this existed.
+    struct Screen {
+        var scrolling: String
+        var pinned: String
+        var session: String?
+    }
+
+    /// The tmux session the far side is showing, read off its status row.
+    ///
+    /// His instruction, 2026-09-14: "instead of dropping you use it to populate the title
+    /// of the window so the user knows which server they are attached to." The row costs
+    /// three lines on a phone and says one useful thing; as a title it says that thing
+    /// and costs nothing.
+    var sessionTitle: String? {
+        guard let row = lines().last(where: { Self.isTmuxStatus($0) }) else { return nil }
+        return Self.sessionName(in: row)
+    }
+
+    func screen(to columns: Int) -> Screen {
+        var rowsOut = lines()
+
+        // 1. tmux's status row leaves the screen and becomes the title.
+        var session: String? = nil
+        if let idx = rowsOut.lastIndex(where: { Self.isTmuxStatus($0) }) {
+            session = Self.sessionName(in: rowsOut[idx])
+            rowsOut.removeSubrange(idx..<rowsOut.count)
+        }
+        while let last = rowsOut.last, last.trimmingCharacters(in: .whitespaces).isEmpty {
+            rowsOut.removeLast()
+        }
+
+        // 2. The last pair of rules is the prompt box.
+        let ruleRows = rowsOut.indices.filter { Self.rule(rowsOut[$0], to: columns) != nil }
+        guard ruleRows.count >= 2 else {
+            return Screen(scrolling: wrap(rowsOut, to: columns), pinned: "", session: session)
+        }
+        let boxTop = ruleRows[ruleRows.count - 2]
+
+        var above = Array(rowsOut[rowsOut.startIndex..<boxTop])
+        while let last = above.last, last.trimmingCharacters(in: .whitespaces).isEmpty {
+            above.removeLast()
+        }
+        let below = Array(rowsOut[boxTop...])
+        return Screen(scrolling: wrap(above, to: columns),
+                      pinned: wrap(below, to: columns),
+                      session: session)
+    }
+
+    /// tmux's status row: a window list like `1:zsh*` and a clock at the right-hand end.
+    /// Both are required — either one alone is something he could have typed.
+    private static func isTmuxStatus(_ line: String) -> Bool {
+        guard line.range(of: #"\s\d+:\S+"#, options: .regularExpression) != nil else { return false }
+        return line.range(of: #"\d{1,2}:\d{2}\s*$"#, options: .regularExpression) != nil
+    }
+
+    /// The session name is the left-hand field, up to the gap before the window list.
+    private static func sessionName(in line: String) -> String? {
+        let body = line.drop { $0 == " " }
+        guard let gap = body.range(of: "  ") else {
+            let whole = body.trimmingCharacters(in: .whitespaces)
+            return whole.isEmpty ? nil : whole
+        }
+        let name = body[body.startIndex..<gap.lowerBound].trimmingCharacters(in: .whitespaces)
+        return name.isEmpty ? nil : name
     }
 
     /// ⛔ THE SPINNER BECOMES HIS SENTENCE. His instruction: "i want the iphone to
@@ -160,9 +253,13 @@ final class AsciiTextBuffer {
     /// indents its own output, and code blocks are indentation. Flattening it would make
     /// the text tidier and wrong.
     func wrapped(to columns: Int) -> String {
+        wrap(text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init), to: columns)
+    }
+
+    private func wrap(_ rowsIn: [String], to columns: Int) -> String {
         let width = max(columns, 12)
         var out: [String] = []
-        for row in text.split(separator: "\n", omittingEmptySubsequences: false) {
+        for row in rowsIn {
             let line = String(row)
             // ⛔ A RULE IS DRAWN TO THE SCREEN'S WIDTH, NOT WRAPPED TO IT. His
             // instruction, 2026-09-14: "yes collapse the rules to the phone width."
