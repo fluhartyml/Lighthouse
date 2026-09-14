@@ -77,6 +77,23 @@ struct AsciiTextBufferTests {
         #expect(rows[0] == "🔢x")
     }
 
+    @Test func aFullWidthRuleIsRedrawnToThePhonesWidthNotWrapped() {
+        // 85 columns of rule folded onto a 37-column phone became three stacked lines.
+        let buf = AsciiTextBuffer()
+        buf.feed(String(repeating: "\u{2500}", count: 85))
+        let rows = buf.wrapped(to: 37).components(separatedBy: "\n")
+        #expect(rows.count == 1)
+        #expect(rows[0] == String(repeating: "\u{2500}", count: 37))
+    }
+
+    @Test func aRowOfHyphensIsHisTextAndIsLeftAlone() {
+        // ASCII rules are markdown, tables, or his own typing — not the interface's.
+        let buf = AsciiTextBuffer()
+        buf.feed(String(repeating: "-", count: 85))
+        let rows = buf.wrapped(to: 37).components(separatedBy: "\n")
+        #expect(rows.count > 1)
+    }
+
     @Test func theScreenNeverGrowsPastItsOwnHeight() {
         // Addressing past the last row lands ON the last row. Manufacturing row 21 is
         // how the status line came to be printed twice.

@@ -164,6 +164,16 @@ final class AsciiTextBuffer {
         var out: [String] = []
         for row in text.split(separator: "\n", omittingEmptySubsequences: false) {
             let line = String(row)
+            // ⛔ A RULE IS DRAWN TO THE SCREEN'S WIDTH, NOT WRAPPED TO IT. His
+            // instruction, 2026-09-14: "yes collapse the rules to the phone width."
+            //
+            // The far side draws its horizontal rules 85 columns wide because its screen
+            // is 85 columns. Wrapping one onto a 37-column phone turned a single thin
+            // line into THREE stacked lines and pushed the text he was reading off the
+            // bottom. A rule is not content — it carries no characters to preserve, only
+            // the fact that there is a division here — so it is re-drawn at the phone's
+            // own width instead of being folded.
+            if let rule = Self.rule(line, to: width) { out.append(rule); continue }
             if line.count <= width { out.append(line); continue }
 
             let indentCount = line.prefix { $0 == " " }.count
@@ -175,7 +185,20 @@ final class AsciiTextBuffer {
             for word in line.split(separator: " ", omittingEmptySubsequences: false) {
                 let w = String(word)
                 let prefix = first ? String(repeating: " ", count: indentCount) : hang
-                if current.isEmpty { current = prefix + w }
+                if current.isEmpty {
+                    // ⛔ A WORD LONGER THAN THE SCREEN IS CUT HERE TOO, NOT ONLY WHEN IT
+                    // OVERFLOWS A LINE ALREADY IN PROGRESS. The cut below only ran when
+                    // something was already on the line, so a row that was ONE long
+                    // token — a rule of hyphens, a URL, a path with no spaces — was
+                    // emitted whole and ran off the side of the phone.
+                    var rest = prefix + w
+                    while rest.count > width {
+                        out.append(String(rest.prefix(width)))
+                        rest = hang + String(rest.dropFirst(width))
+                        first = false
+                    }
+                    current = rest
+                }
                 else if current.count + 1 + w.count <= width { current += " " + w }
                 else {
                     out.append(current)
@@ -197,6 +220,39 @@ final class AsciiTextBuffer {
         // for selection and copying, so it goes.
         return out.map { String($0.reversed().drop { $0 == " " }.reversed()) }
                   .joined(separator: "\n")
+    }
+
+    /// A row that is nothing but a horizontal rule, re-drawn to fit `width`.
+    ///
+    /// ⚠️ BOX-DRAWING ONLY, DELIBERATELY. A row of ASCII hyphens or equals signs is
+    /// ordinary text — a markdown rule, a table, his own typing — and collapsing that
+    /// would be rewriting what he wrote. These characters are drawn by the far side's
+    /// interface and by nothing else.
+    private static func rule(_ line: String, to width: Int) -> String? {
+        let indent = line.prefix { $0 == " " }.count
+        let body = line.drop { $0 == " " }
+        guard body.count >= 4 else { return nil }
+        guard let mark = body.first, Self.isRuleMark(mark) else { return nil }
+        guard body.allSatisfy({ $0 == mark }) else { return nil }
+        let lead = min(indent, max(width / 3, 0))
+        return String(repeating: " ", count: lead)
+             + String(repeating: mark, count: max(width - lead, 1))
+    }
+
+    private static func isRuleMark(_ c: Character) -> Bool {
+        guard let u = c.unicodeScalars.first, c.unicodeScalars.count == 1 else { return false }
+        switch u.value {
+        case 0x2500, 0x2501,       // ─ ━  light and heavy
+             0x2504, 0x2505,       // ┄ ┅  dashed
+             0x2508, 0x2509,       // ┈ ┉  dotted
+             0x254C, 0x254D,       // ╌ ╍
+             0x2550,               // ═    double
+             0x2594,               // ▔    upper block
+             0x2581, 0x2582, 0x2583, 0x2584, 0x2585, 0x2586, 0x2587, 0x2588:
+            return true
+        default:
+            return false
+        }
     }
 
     // MARK: - The parser
