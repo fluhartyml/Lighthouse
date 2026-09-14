@@ -88,6 +88,11 @@ final class DumbTerminal {
     /// whichever half is broken announces itself.
     private(set) var rawTail = ""
 
+    /// ⛔ THE PHONE'S OWN COPY OF THE TEXT — his specification, 2026-09-14. Filled from
+    /// the same bytes the emulator sees, with every escape code stripped. Nothing about
+    /// it reaches the far side.
+    let ascii = AsciiTextBuffer()
+
     private static let rawTailLimit = 4_000
 
     /// Copied from the profile at connect time so a send never reaches for a view's
@@ -130,6 +135,7 @@ final class DumbTerminal {
         emulator.reset()
         charsReceived = 0
         rawTail = ""
+        ascii.reset()
         lastNote = ""
 
         let destination = profile.destination
@@ -265,6 +271,7 @@ final class DumbTerminal {
                             self.rawTail = String(self.rawTail.suffix(Self.rawTailLimit))
                         }
                         self.emulator.feed(text)
+                        self.ascii.feed(text)
                     }
                 }
             }
@@ -342,7 +349,27 @@ final class DumbTerminal {
     /// window too. That is a real consequence and it is his to rule on — "screen sixe
     /// does not matter yet" was about not changing options on his session, and this
     /// changes nothing but our own window size, which is what the protocol is for.
-    func resizePTY(rows: Int, cols: Int) {
+    /// ⛔ THE FAR SIDE IS ALWAYS TOLD 85x20, WHATEVER THE PHONE IS DOING.
+    ///
+    /// His instruction, 2026-09-14: "i dont want our iphone to tell tmux the screen
+    /// state, i want it to report 85x20 when connected no matter what the user has
+    /// selected in iphone preferences. if the user changes colums and lines i dont want
+    /// it reported to tmux, i want it to stay local to the iphone only."
+    ///
+    /// ⚠️ THE ARGUMENTS ARE IGNORED ON PURPOSE. The signature is kept so every existing
+    /// caller still compiles and still means "make sure the far side knows our size" —
+    /// it is simply no longer the phone's size. Deleting the callers instead would have
+    /// scattered this decision across four files.
+    ///
+    /// What this buys: his Mac window stops being resized by his phone, the session
+    /// stops changing shape when he rotates or changes text size, and the phone lays out
+    /// the text at its own width from its own buffer.
+    static let farSideCols = 85
+    static let farSideRows = 20
+
+    func resizePTY(rows _: Int = 0, cols _: Int = 0) {
+        let rows = Self.farSideRows
+        let cols = Self.farSideCols
         wantRows = rows
         wantCols = cols
         guard let writer, state.isLive else { return }

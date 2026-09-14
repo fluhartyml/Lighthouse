@@ -247,19 +247,26 @@ struct TerminalRoomView: View {
                         .foregroundStyle(.secondary)
                         .padding(10)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                } else if terminal.emulator.nonBlankCells > 0 {
-                    grid
                 } else {
-                    // Bytes arrived and the grid is empty. Rather than show black — which
-                    // is what three builds did while the counter climbed — show the raw
-                    // stream. Ugly, readable, and it proves which half is broken.
+                    // ⛔ TEXT, NOT A GRID — his specification, 2026-09-14.
+                    //
+                    // The grid mirrored tmux cell for cell, which is why the right-hand
+                    // columns fell off: tmux draws 85 wide and the phone shows about 37.
+                    // Holding TEXT instead means the phone wraps at its own width and
+                    // nothing is cut. He made that argument himself: "no it doesnt if you
+                    // answered me honestly about stripping everything from the tmux to
+                    // the iphones local buffer."
+                    //
+                    // `grid` and TerminalEmulator are left in place, unrouted, the way
+                    // TerminalView was — they are the record of how this worked.
                     ScrollView {
-                        Text(terminal.rawTail)
+                        Text(terminal.ascii.text)
                             .font(font)
-                            .foregroundStyle(Color.orange)
+                            .foregroundStyle(Color.green)
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(6)
+                            .id("bottom")
                     }
                     .defaultScrollAnchor(.bottom)
                 }
@@ -271,6 +278,30 @@ struct TerminalRoomView: View {
             // and doing that while SwiftUI is measuring is "Modifying state during view
             // update" — a purple warning at best and a crash at worst. A hop to the next
             // runloop turn costs one frame and removes the whole class of failure.
+            // ⛔ THE SPINNER IS DRAWN ONCE, IN PLACE — his instruction: "i want those but
+            // i want the iphone to reproduce those as a 'thinking. . .{timer}' static
+            // display." It is deliberately NOT in the scroll buffer: it is one line that
+            // changes, not a hundred lines that accumulate.
+            .overlay(alignment: .bottomLeading) {
+                if let status = terminal.ascii.thinkingStatus {
+                    Text(status)
+                        .font(font)
+                        .foregroundStyle(Color.green.opacity(0.75))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(Color(white: 0.06).opacity(0.95))
+                } else if !terminal.ascii.liveLine.isEmpty {
+                    // An ordinary half-written line — a prompt, a partial command. Shown
+                    // as itself, because hiding it would look like the terminal had
+                    // stopped.
+                    Text(terminal.ascii.liveLine)
+                        .font(font)
+                        .foregroundStyle(Color.green)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(Color(white: 0.06).opacity(0.95))
+                }
+            }
             .onChange(of: geo.size) { _, size in
                 DispatchQueue.main.async { resize(for: size) }
             }
