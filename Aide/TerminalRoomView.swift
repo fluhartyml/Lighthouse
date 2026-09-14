@@ -536,7 +536,7 @@ struct TerminalRoomView: View {
                     // Switching machines is the point of having more than one saved, so
                     // it sits in the menu rather than behind the settings sheet.
                     if store.profiles.count > 1 {
-                        Picker("Machine", selection: $store.selectedID) {
+                        Picker("Server", selection: $store.selectedID) {
                             ForEach(store.profiles) { p in
                                 Text(p.name.isEmpty ? "Untitled" : p.name).tag(Optional(p.id))
                             }

@@ -80,9 +80,9 @@ enum ConnectionMode: String, Codable, CaseIterable, Sendable {
     var explanation: String {
         switch self {
         case .direct:
-            "Runs a command and reads the answer back. Turn on Remote Login on the Mac and that is the whole setup."
+            "Runs a command and reads the answer back. Turn on SSH at the far end and that is the whole setup."
         case .attach:
-            "Types into a session that is already running, so work survives losing the connection. Needs tmux on the Mac."
+            "Types into a session that is already running, so work survives losing the connection. Needs tmux at the far end."
         }
     }
 }
@@ -97,7 +97,11 @@ struct ConnectionProfile: Codable, Equatable, Sendable, Identifiable {
     /// simply gets a fresh id on first load rather than failing to decode and taking his
     /// saved Mac with it.
     var id: UUID = UUID()
-    var name: String = "My Mac"
+    // ⛔ BLANK, NOT "My Mac". His ruling, 2026-09-14: "it should be user agnostic."
+    // A default that names a Mac is a default that is wrong on a Raspberry Pi — which is
+    // the machine he set as the test: "i want the terminal apps to work on a raspberry pi
+    // or a sever incapable of hosting a chatbot."
+    var name: String = ""
 
     /// A hostname, a Tailscale name, a .local name, or an IP. The app does not care
     /// which, and does not need to: a LAN address and a VPN address are the same
@@ -175,7 +179,7 @@ struct ConnectionProfile: Codable, Equatable, Sendable, Identifiable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
-        name = try c.decodeIfPresent(String.self, forKey: .name) ?? "My Mac"
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
         host = try c.decodeIfPresent(String.self, forKey: .host) ?? ""
         port = try c.decodeIfPresent(Int.self, forKey: .port) ?? 22
         username = try c.decodeIfPresent(String.self, forKey: .username) ?? ""

@@ -26,11 +26,11 @@ struct ConnectionSettingsView: View {
             Form {
                 Section {
                     LabeledContent("Name") {
-                        TextField("My Mac", text: $profile.name)
+                        TextField("name this server", text: $profile.name)
                             .multilineTextAlignment(.trailing)
                     }
                     LabeledContent("Address") {
-                        TextField("mac.local or 100.x.y.z", text: $profile.host)
+                        TextField("host.local or 100.x.y.z", text: $profile.host)
                             .multilineTextAlignment(.trailing)
                             .plainEntry(.url)
                     }
@@ -40,7 +40,7 @@ struct ConnectionSettingsView: View {
                             .plainEntry(.number)
                     }
                 } header: {
-                    InfoSectionHeader("The Mac", info: "Use a network name, a Tailscale address, or an IP. SSH treats all three the same. The same setting works away from home.")
+                    InfoSectionHeader("The server", info: "Use a network name, a Tailscale address, or an IP. SSH treats all three the same. The same setting works away from home.")
                 }
 
                 Section {
@@ -60,7 +60,7 @@ struct ConnectionSettingsView: View {
                             .textContentType(.password)
                     }
                 } header: {
-                    InfoSectionHeader("Sign in", info: "Tap the password field to fill it from Passwords. The password stays in this device's Keychain. It is never in iCloud and never in a backup.\n\nThe Mac needs Remote Login turned on, in System Settings, General, Sharing.")
+                    InfoSectionHeader("Sign in", info: "Tap the password field to fill it from Passwords. The password stays in this device's Keychain. It is never in iCloud and never in a backup.\n\nThe server needs SSH turned on. On a Mac that is Remote Login, in System Settings, General, Sharing.")
                 }
 
                 Section {
@@ -104,7 +104,7 @@ struct ConnectionSettingsView: View {
                         // ⛔ THIS IS THE PARAGRAPH HE NAMED: "the long text needs to be
                         // hidden in an (i)". It ran longer than the section it explained,
                         // so the two toggles were pushed off screen by their own footnote.
-                        InfoSectionHeader("Advanced", info: "Claim window size makes tmux match this phone. That shrinks the Mac window you are using.\n\nStamp messages adds the time, LH, and the build number to what you send.\n\nSession is the tmux name. Run tmux ls on the Mac to list your sessions.")
+                        InfoSectionHeader("Advanced", info: "Claim window size makes tmux match this phone. That shrinks the terminal window at the other end.\n\nStamp messages adds the time, LH, and the build number to what you send.\n\nSession is the tmux name. Run tmux ls on the server to list your sessions.")
                     }
                 }
             }
