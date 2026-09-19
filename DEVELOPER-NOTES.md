@@ -73,6 +73,12 @@ recoverable if an import goes wrong; a half-migrated CloudKit container is not.
 
 **Not decided. Neither path should start without him choosing.**
 
+### 📨 2026-09-19 07:09–07:11 — he asked for it again, for EMAILS and MESSAGES
+**His words:** *"we need to add a share receptical to these apps so i can share emails and messages"* ·
+*"today add to throw away but also add t the lighthouse and citadel's roadmap"*.
+**On the roadmap, not started.** Throw Away gets one first (built 2026-09-19), so what it teaches comes
+here. The storage fork above (App Group vs. inbox) is still his to choose before Lighthouse starts.
+
 ---
 
 ## ❤️ ECG waveforms from HealthKit — 2026-08-31
@@ -455,3 +461,6 @@ i call that animation."*)
 - **Scrollback** — tmux holds the history; local buffering vs driving copy-mode is undecided.
 - **ANSI coverage** is good (256-colour cube, 24-bit, scroll regions, alternate screen, insert/delete)
   but untested beyond what tmux and Claude Code emit.
+
+
+## ⬜ CONTACT THE DEVELOPER — NEXT UPDATE (his standard for all apps, 2026-09-18): the feedback form must send ONLY the user's message + the app version. Remove device model, OS, storage, locale and any other diagnostics. His words: "i dont want personal information. i just want a pipeline to communicate with users."
