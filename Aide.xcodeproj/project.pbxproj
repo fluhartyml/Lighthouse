@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		C0211936303762C1004A8D63 /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = C0211935303762C1004A8D63 /* FluidAudio */; };
 		C0674CAE303B4D2500CA5477 /* Citadel in Frameworks */ = {isa = PBXBuildFile; productRef = C0674CAD303B4D2500CA5477 /* Citadel */; };
+		5A4E1000000000000000AB00 /* Share Extension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5A4E1000000000000000A200 /* Share Extension.appex */; platformFilters = (ios, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -26,13 +27,35 @@
 			remoteGlobalIDString = C00AC9B62FEEF7640091AECA;
 			remoteInfo = Aide;
 		};
+		5A4E1000000000000000AD00 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C00AC9AF2FEEF7640091AECA /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5A4E1000000000000000A100;
+			remoteInfo = "Share Extension";
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		5A4E1000000000000000AC00 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				5A4E1000000000000000AB00 /* Share Extension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		C00AC9B72FEEF7640091AECA /* Aide.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Aide.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C00AC9C82FEEF7650091AECA /* AideTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AideTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		C00AC9D22FEEF7650091AECA /* AideUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AideUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		C0D46E942FF329AF001B3434 /* Aide.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = Aide.xcodeproj; sourceTree = SOURCE_ROOT; };
+		5A4E1000000000000000A200 /* Share Extension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "Share Extension.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -42,6 +65,13 @@
 				Info.plist,
 			);
 			target = C00AC9B62FEEF7640091AECA /* Aide */;
+		};
+		5A4E1000000000000000A400 /* Exceptions for "Share Extension" folder in "Share Extension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 5A4E1000000000000000A100 /* Share Extension */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -64,6 +94,14 @@
 			path = AideUITests;
 			sourceTree = "<group>";
 		};
+		5A4E1000000000000000A300 /* Share Extension */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				5A4E1000000000000000A400 /* Exceptions for "Share Extension" folder in "Share Extension" target */,
+			);
+			path = "Share Extension";
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -84,6 +122,11 @@
 			files = (
 			);
 		};
+		5A4E1000000000000000A600 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+			);
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -94,6 +137,7 @@
 				C00AC9B92FEEF7640091AECA /* Aide */,
 				C00AC9CB2FEEF7650091AECA /* AideTests */,
 				C00AC9D52FEEF7650091AECA /* AideUITests */,
+				5A4E1000000000000000A300 /* Share Extension */,
 				C00AC9B82FEEF7640091AECA /* Products */,
 			);
 			sourceTree = "<group>";
@@ -104,6 +148,7 @@
 				C00AC9B72FEEF7640091AECA /* Aide.app */,
 				C00AC9C82FEEF7650091AECA /* AideTests.xctest */,
 				C00AC9D22FEEF7650091AECA /* AideUITests.xctest */,
+				5A4E1000000000000000A200 /* Share Extension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -123,8 +168,12 @@
 				C00AC9B32FEEF7640091AECA /* Sources */,
 				C00AC9B42FEEF7640091AECA /* Frameworks */,
 				C00AC9B52FEEF7640091AECA /* Resources */,
+				5A4E1000000000000000AC00 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
+			);
+			dependencies = (
+				5A4E1000000000000000AE00 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				C00AC9B92FEEF7640091AECA /* Aide */,
@@ -180,6 +229,26 @@
 			productReference = C00AC9D22FEEF7650091AECA /* AideUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		5A4E1000000000000000A100 /* Share Extension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5A4E1000000000000000A800 /* Build configuration list for PBXNativeTarget "Share Extension" */;
+			buildPhases = (
+				5A4E1000000000000000A500 /* Sources */,
+				5A4E1000000000000000A600 /* Frameworks */,
+				5A4E1000000000000000A700 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5A4E1000000000000000A300 /* Share Extension */,
+			);
+			name = "Share Extension";
+			productName = "Share Extension";
+			productReference = 5A4E1000000000000000A200 /* Share Extension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -200,6 +269,9 @@
 					C00AC9D12FEEF7650091AECA = {
 						CreatedOnToolsVersion = 27.0;
 						TestTargetID = C00AC9B62FEEF7640091AECA;
+					};
+					5A4E1000000000000000A100 = {
+						CreatedOnToolsVersion = 27.0;
 					};
 				};
 			};
@@ -230,6 +302,7 @@
 				C00AC9B62FEEF7640091AECA /* Aide */,
 				C00AC9C72FEEF7650091AECA /* AideTests */,
 				C00AC9D12FEEF7650091AECA /* AideUITests */,
+				5A4E1000000000000000A100 /* Share Extension */,
 			);
 		};
 /* End PBXProject section */
@@ -246,6 +319,11 @@
 			);
 		};
 		C00AC9D02FEEF7650091AECA /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
+		5A4E1000000000000000A700 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
 			);
@@ -268,6 +346,11 @@
 			files = (
 			);
 		};
+		5A4E1000000000000000A500 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -281,6 +364,12 @@
 			target = C00AC9B62FEEF7640091AECA /* Aide */;
 			targetProxy = C00AC9D32FEEF7650091AECA /* PBXContainerItemProxy */;
 		};
+		5A4E1000000000000000AE00 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilter = ios;
+			target = 5A4E1000000000000000A100 /* Share Extension */;
+			targetProxy = 5A4E1000000000000000AD00 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -291,7 +380,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Aide/Aide.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 132;
+				CURRENT_PROJECT_VERSION = 134;
 				DEVELOPMENT_TEAM = 3X3F6UJ44H;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -350,7 +439,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Aide/Aide.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 132;
+				CURRENT_PROJECT_VERSION = 134;
 				DEVELOPMENT_TEAM = 3X3F6UJ44H;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -523,7 +612,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 132;
+				CURRENT_PROJECT_VERSION = 134;
 				DEVELOPMENT_TEAM = 3X3F6UJ44H;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
@@ -549,7 +638,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 132;
+				CURRENT_PROJECT_VERSION = 134;
 				DEVELOPMENT_TEAM = 3X3F6UJ44H;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
@@ -574,7 +663,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 132;
+				CURRENT_PROJECT_VERSION = 134;
 				DEVELOPMENT_TEAM = 3X3F6UJ44H;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
@@ -599,7 +688,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 132;
+				CURRENT_PROJECT_VERSION = 134;
 				DEVELOPMENT_TEAM = 3X3F6UJ44H;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
@@ -617,6 +706,66 @@
 				TARGETED_DEVICE_FAMILY = "1,2,7";
 				TEST_TARGET_NAME = Aide;
 				XROS_DEPLOYMENT_TARGET = 27.0;
+			};
+			name = Release;
+		};
+		5A4E1000000000000000A900 /* Debug configuration for PBXNativeTarget "Share Extension" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "Share Extension/Share Extension.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 134;
+				DEVELOPMENT_TEAM = 3X3F6UJ44H;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Share Extension/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Lighthouse;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lighthouse.aide.Share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		5A4E1000000000000000AA00 /* Release configuration for PBXNativeTarget "Share Extension" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "Share Extension/Share Extension.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 134;
+				DEVELOPMENT_TEAM = 3X3F6UJ44H;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Share Extension/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Lighthouse;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lighthouse.aide.Share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
@@ -652,6 +801,14 @@
 			buildConfigurations = (
 				C00AC9E22FEEF7650091AECA /* Debug configuration for PBXNativeTarget "AideUITests" */,
 				C00AC9E32FEEF7650091AECA /* Release configuration for PBXNativeTarget "AideUITests" */,
+			);
+			defaultConfigurationName = Release;
+		};
+		5A4E1000000000000000A800 /* Build configuration list for PBXNativeTarget "Share Extension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A4E1000000000000000A900 /* Debug configuration for PBXNativeTarget "Share Extension" */,
+				5A4E1000000000000000AA00 /* Release configuration for PBXNativeTarget "Share Extension" */,
 			);
 			defaultConfigurationName = Release;
 		};

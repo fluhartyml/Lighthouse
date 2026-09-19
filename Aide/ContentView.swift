@@ -235,7 +235,14 @@ struct VaultTabView: View {
             if phase == .background {
                 vaultLock.lockNow()
             }
+            // Shares made from Mail, Messages or anywhere else while Lighthouse was
+            // away land in the Notes folder as it comes back (SharedInbox.swift).
+            if phase == .active {
+                SharedInbox.importPending(into: modelContext)
+            }
         }
+        // And on first launch, which never passes through .active as a change.
+        .task { SharedInbox.importPending(into: modelContext) }
         // Starter folders are seeded by DefaultFolderSeeder (called from the app
         // entry point) once CloudKit's initial import has settled — not here,
         // where the store is momentarily empty before the cloud import lands.

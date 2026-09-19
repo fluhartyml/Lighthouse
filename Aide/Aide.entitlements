@@ -10,6 +10,13 @@
 	<array>
 		<string>iCloud.com.lighthouse.aide</string>
 	</array>
+	<!-- App Group shared with the Share Extension. ONLY the share inbox lives in it;
+	     the vault's SwiftData + CloudKit store does not move (Michael, 2026-09-19:
+	     inbox over relocating the store). -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.lighthouse.aide</string>
+	</array>
 	<key>com.apple.developer.icloud-services</key>
 	<array>
 		<string>CloudKit</string>
